@@ -96,7 +96,7 @@ export function openQuote(arg) {
     if (!ok) return toast('I could not save that. Your words are still here, so try again.');
     settled = true;
     s.close();
-    toast(old ? 'Changed' : 'Tucked between the pages');
+    toast(old ? 'Changed' : 'Quote saved');
   };
   const remove = async () => {
     if (!await ask('Delete this quote?', 'The quote and your note beside it will be gone for good.', 'Delete')) return;

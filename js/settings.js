@@ -76,7 +76,7 @@ export function openSettings() {
       return fail(e.message === 'Could not save' ? 'There was no room to save the backup. Nothing was changed.' : 'Willow could not read that backup. Nothing was changed.');
     }
     main.close();
-    toast('Welcome back. Everything is in its place.');
+    toast('Your backup is restored.');
   }
 
   const picker = h('input', { type: 'file', class: 'set-file', tabindex: '-1', accept: '.json,.txt,application/json,text/plain', 'aria-label': 'Backup file', onchange: async () => {
@@ -88,6 +88,12 @@ export function openSettings() {
     restore(text);
   } });
   const pasted = h('textarea', { class: 'set-text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+
+  const lookup = h('input', { type: 'checkbox', role: 'switch', checked: store.get().settings.lookup !== false, 'aria-describedby': 'set-lookup', onchange: () => {
+    if (store.set('settings', { ...store.get().settings, lookup: lookup.checked })) return;
+    lookup.checked = !lookup.checked;
+    toast("That didn't save. Try again in a moment.");
+  } });
 
   const main = sheet({ title: 'Settings', body: h('div', { class: 'set-body' },
     locked && h('section', { class: 'set-card set-warn' },
@@ -122,7 +128,11 @@ export function openSettings() {
         h('button', { class: 'btn soft set-pick', onclick: () => pasted.value.trim() ? restore(pasted.value) : fail('Paste your backup text first.') }, 'Restore this text'))),
 
     h('section', { class: 'set-part' },
+      h('label', { class: 'set-switch' }, h('span', {}, 'Look up unfamiliar books online'), lookup),
+      h('p', { class: 'dim', id: 'set-lookup' }, 'For books Willow does not know yet, it sends only the title and author to Open Library.')),
+
+    h('section', { class: 'set-part' },
       h('h3', {}, 'Where your things live'),
-      h('p', { class: 'dim' }, 'Everything you add stays on this phone and is not sent anywhere. Updates to Willow leave it alone, but deleting the app erases it, so back up now and then.'))) });
+      h('p', { class: 'dim' }, 'Everything you add is kept on this phone, never on a server. Updates to Willow leave it alone, but deleting the app erases it, so back up now and then.'))) });
   showLast();
 }

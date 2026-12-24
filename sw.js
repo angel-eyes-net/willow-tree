@@ -16,8 +16,8 @@ const names = (dir, list, ext) => list.split(' ').map(n => `${dir}/${n}.${ext}`)
 const FILES = [
   'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png',
   ...names('css', 'base tree books quotes stars notes settings', 'css'),
-  ...names('js', 'app store ui tree books quotes stars notes recs settings', 'js'),
-  ...names('data', 'chart cards notes recs', 'js'),
+  ...names('js', 'app store ui tree books quotes stars notes recs settings known', 'js'),
+  ...names('data', 'chart cards notes recs library', 'js'),
 ];
 
 const url = path => new URL(path, self.registration.scope).href;
@@ -96,6 +96,7 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   const here = request.url.split(/[?#]/)[0];
   const scope = self.registration.scope;
+  // Anything outside this app, such as Open Library, goes straight to the network untouched.
   if (request.method !== 'GET' || !here.startsWith(scope)) return;
   const path = here.slice(scope.length) || 'index.html';
   if (request.mode === 'navigate') {

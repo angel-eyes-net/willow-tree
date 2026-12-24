@@ -1,6 +1,8 @@
 import { store } from './store.js';
 import { h, sheet, toast, today, hash } from './ui.js';
 import { openRec } from './recs.js';
+import { offers } from './books.js';
+import { moodsOf } from './known.js';
 import { MOODS, SUNS, MOONS, RISINGS, PISCES, HOUSES, APOLOGIES } from '../data/chart.js';
 import { CARDS, MOTIFS } from '../data/cards.js';
 
@@ -19,27 +21,65 @@ const find = (list, id) => list.find(x => x.id === id) || list[0];
 
 /* ---------- the reader's chart: choosing ---------- */
 
-/** Weighted, repeatable pick: every mood that matches makes an entry four times as likely again. */
-function choose(list, moods, text, not) {
+/** Weighted, repeatable pick: a mood she tapped counts four, one found in her books two at most. */
+function choose(list, moods, found, text, not) {
+  const top = Math.max(1, ...Object.values(found));
   let best = null, low = Infinity;
   for (const x of list) {
     if (x.id === not) continue;
     const hits = x.tags.filter(t => moods.includes(t)).length;
-    const score = -Math.log(1 - rnd(`${text}/${x.id}`)) / (1 + 4 * hits);
+    const score = -Math.log(1 - rnd(`${text}/${x.id}`)) / (1 + 4 * hits + x.tags.reduce((n, t) => n + 2 * (found[t] || 0) / top, 0));
     if (score < low) { low = score; best = x; }
   }
   return best.id;
 }
-function castChart(loved, moods, seed = 0, old = {}) {
+function castChart({ loved, authors, moods, found }, seed = 0, old = {}) {
   const b = `${basis(loved)}/${[...moods].sort()}/${seed}`;
   return {
-    loved, moods, seed, madeOn: today(),
+    loved, authors, moods, found, seed, madeOn: today(),
     picks: {
-      sun: choose(SUNS, moods, b + '/sun', old.sun),
-      moon: choose(MOONS, moods, b + '/moon', old.moon),
-      rising: choose(RISINGS, moods, b + '/rising', old.rising),
+      sun: choose(SUNS, moods, found, b + '/sun', old.sun),
+      moon: choose(MOONS, moods, found, b + '/moon', old.moon),
+      rising: choose(RISINGS, moods, found, b + '/rising', old.rising),
     },
   };
+}
+/** The moods in her books, most frequent first: {mood: number of books}. Takes 5 seconds at the very most. */
+async function readMoods(loved, authors) {
+  const count = {};
+  const books = await moodsOf(loved.map((title, i) => ({ title, author: authors[i] || '' })));
+  books.forEach(b => b.moods.forEach(m => { count[m] = (count[m] || 0) + 1; }));
+  return Object.fromEntries(Object.entries(count).sort((a, b) => b[1] - a[1]));
+}
+/** What an earlier drawing found, or null for a chart from before there was any of this. */
+const foundIn = c => c && c.found && typeof c.found === 'object' && !Array.isArray(c.found)
+  ? Object.fromEntries(Object.entries(c.found).filter(([, n]) => n > 0)) : null;
+const authorsIn = c => c.loved.map((t, i) => Array.isArray(c.authors) && typeof c.authors[i] === 'string' ? c.authors[i] : authorOnShelf(t));
+function authorOnShelf(title) {
+  const b = store.get().books.find(x => norm(String(x.title || '')) === norm(title) && x.author);
+  return b ? String(b.author) : '';
+}
+
+// How the stars speak of each mood. Every phrase must also read well inside a list.
+const NOTICED = {
+  slowburn: ['slow burns', 'couples who take 400 pages to kiss'], enemies: ['enemies who become lovers', 'people who claim to hate each other'],
+  gothic: ['gothic houses', 'houses nobody should live in'], magic: ['dark magic', 'magic that goes wrong'],
+  academia: ['dark academia', 'students with a body to hide'], ache: ['books that make you cry', 'sad endings'],
+  wit: ['funny women', 'good jokes at bad moments'], messy: ['messy women', 'women making bad decisions'],
+  tender: ['people being kind to each other', 'soft men'], myth: ['myths and fairy tales', 'Greek gods and similar problems'],
+  mystery: ['secrets', 'people hiding things'], dream: ['strange books', 'books that are hard to explain'],
+  family: ['found families', 'friends who become family'], epic: ['very long series', 'books with maps in them'],
+  fangs: ['vampires', 'men who are several hundred years old'], heat: ['spice', 'spicy chapters'],
+};
+const OPENINGS = ['The stars noticed ', 'Your books have a lot of ', 'There is a pattern here: ', 'The stars went through your books and found '];
+/** One line on what the stars saw in her books, or null when they saw nothing they know. */
+function noticed(chart) {
+  const found = foundIn(chart) || {}, b = `${basis(chart.loved)}/${chart.seed}/saw`;
+  const ids = Object.keys(found).filter(id => NOTICED[id]).slice(0, 3);
+  if (!ids.length) return null;
+  const say = ids.map(id => NOTICED[id][Math.floor(rnd(`${b}/${id}`) * 2)]);
+  const last = ids.length - 1;
+  return OPENINGS[Math.floor(rnd(b) * OPENINGS.length)] + (last ? say.slice(0, last).join(', ') + ' and ' + say[last] : say[0]) + '.';
 }
 const readable = c => !!c && Array.isArray(c.loved) && c.loved.length > 0 && !!c.picks;
 
@@ -136,7 +176,7 @@ function wheel(chart) {
 let draft = null; // kept while the app is open, so closing the sheet loses nothing
 function openForm() {
   const now = store.get().chart;
-  if (!draft) draft = readable(now) ? { loved: [...now.loved], moods: Array.isArray(now.moods) ? [...now.moods] : [], text: '' } : { loved: [], moods: [], text: '' };
+  if (!draft) draft = readable(now) ? { loved: [...now.loved], authors: authorsIn(now), moods: Array.isArray(now.moods) ? [...now.moods] : [], text: '' } : { loved: [], authors: [], moods: [], text: '' };
   const d = draft;
   const has = t => d.loved.some(x => norm(x) === norm(t));
   const finished = [];
@@ -149,22 +189,24 @@ function openForm() {
   const chosen = h('ul', { class: 'star-chosen', 'aria-label': 'Chosen books' });
   const shelf = h('div', { class: 'star-chips' });
   const count = h('p', { class: 'dim star-count', role: 'status' });
-  const add = title => {
+  const take = i => { d.loved.splice(i, 1); d.authors.splice(i, 1); };
+  const add = (title, author) => {
     title = title.trim().replace(/\s+/g, ' ');
     if (!title || has(title)) return true;
-    if (d.loved.length >= MAX) { toast('Five is the most one sky can hold. Take one out first.'); return false; }
+    if (d.loved.length >= MAX) { toast('Five is the most. Take one out first.'); return false; }
     d.loved.push(title);
+    d.authors.push(author || authorOnShelf(title));
     return true;
   };
   const addTyped = () => { if (!add(input.value)) return false; input.value = d.text = ''; paint(); return true; };
   function paint() {
     chosen.replaceChildren(...d.loved.map((t, i) => h('li', {}, h('span', {}, t),
-      h('button', { type: 'button', class: 'x', 'aria-label': `Take out ${t}`, onclick: () => { d.loved.splice(i, 1); paint(); input.focus({ preventScroll: true }); } }, '×'))));
+      h('button', { type: 'button', class: 'x', 'aria-label': `Take out ${t}`, onclick: () => { take(i); paint(); input.focus({ preventScroll: true }); } }, '×'))));
     [...shelf.children].forEach(b => b.setAttribute('aria-pressed', has(b.textContent)));
-    count.textContent = d.loved.length ? `${d.loved.length} of ${MAX} chosen` : 'One is enough. Five is a proper sky.';
+    count.textContent = d.loved.length ? `${d.loved.length} of ${MAX} chosen` : 'One is enough. Five is the most.';
   }
   shelf.append(...finished.map(t => h('button', { type: 'button', class: 'star-chip', onclick: () => {
-    if (has(t)) d.loved = d.loved.filter(x => norm(x) !== norm(t)); else add(t);
+    if (has(t)) take(d.loved.findIndex(x => norm(x) === norm(t))); else add(t);
     paint();
   } }, t)));
   const moods = h('div', { class: 'star-chips', role: 'group', 'aria-label': 'Moods you love' }, MOODS.map(m => h('button', { type: 'button', class: 'star-chip', 'aria-pressed': String(d.moods.includes(m.id)), onclick: e => {
@@ -172,42 +214,82 @@ function openForm() {
     d.moods = on ? d.moods.filter(x => x !== m.id) : [...d.moods, m.id];
     e.currentTarget.setAttribute('aria-pressed', String(!on));
   } }, m.label)));
-  const draw = () => {
-    if (!addTyped()) return;
-    if (!d.loved.length) { toast('The stars need at least one book to go on.'); input.focus(); return; }
-    if (!store.set('chart', castChart([...d.loved], [...d.moods]))) { toast("That didn't save, but your books are still here. Try again in a moment."); return; }
+  const known = offers(input, b => {
+    if (add(b.title, b.author)) input.value = d.text = '';
+    paint();
+  });
+  let open = true, busy = false;
+  const draw = async () => {
+    if (busy || !addTyped()) return;
+    if (!d.loved.length) { toast('Pick at least one book first.'); input.focus(); return; }
+    busy = true;
+    const now = store.get().chart, loved = [...d.loved], authors = [...d.authors], moods = [...d.moods];
+    // The same books keep what was found in them, so the same answers give the same sky.
+    const same = readable(now) && basis(now.loved) === basis(loved) && loved.every((t, i) => authorsIn(now)[now.loved.findIndex(x => norm(x) === norm(t))] === authors[i]);
+    const kept = (same && foundIn(now)) || {};
+    const before = Object.keys(kept).length ? kept : null;
+    const calm = before ? 0 : setTimeout(() => { // only when it takes a moment
+      waiting.style.minHeight = Math.min(form.offsetHeight, innerHeight * .5) + 'px';
+      form.hidden = true;
+      form.parentNode.scrollTop = 0;
+      waiting.hidden = false;
+      waiting.append(h('p', { class: 'star-says' }, 'Looking at your books.'), h('p', { class: 'dim' }, 'One moment.'));
+      waiting.focus({ preventScroll: true });
+    }, 250);
+    const found = before || await readMoods(loved, authors);
+    clearTimeout(calm);
+    if (!open) return; // she closed the sheet: her choices are kept, nothing is drawn
+    form.hidden = false; waiting.hidden = true; waiting.replaceChildren(waiting.firstChild);
+    busy = false;
+    if (!store.set('chart', castChart({ loved, authors, moods, found }))) { toast("That didn't save, but your books are still here. Try again in a moment."); return; }
     draft = null;
     s.close();
     const el = document.querySelector('.star-result');
     if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'start' }); }
   };
   paint();
-  const s = sheet({ title: 'Books you have loved', body: h('div', { class: 'star-form' },
+  const waiting = h('div', { class: 'star-waiting', role: 'status', tabindex: '-1', hidden: true },
+    h('svg', { viewBox: '0 0 120 60', 'aria-hidden': 'true' }, [[24, 34, 11], [60, 24, 17], [96, 34, 11]].map(([x, y, r], i) => h('path', { d: spark(x, y, r), style: `animation-delay:${i * .3}s` }))));
+  const form = h('div', { class: 'star-form' },
     count, chosen,
-    h('form', { class: 'star-add', onsubmit: e => { e.preventDefault(); addTyped(); } }, h('label', {}, 'Add a book', input), h('button', { class: 'btn soft' }, 'Add')),
+    h('form', { class: 'star-add', onsubmit: e => { e.preventDefault(); addTyped(); } }, h('label', {}, 'Add a book', input), h('button', { class: 'btn soft' }, 'Add'), known),
     finished.length ? [h('h3', {}, 'From your finished books'), shelf] : null,
-    h('h3', {}, 'What makes you weak at the knees'), h('p', { class: 'dim star-small' }, 'Tap as many as you like, or none.'), moods,
-    h('button', { type: 'button', class: 'btn star-wide', onclick: draw }, 'Draw my chart')) });
+    h('h3', {}, 'What you like in a book'), h('p', { class: 'dim star-small' }, 'Tap as many as you like, or none.'), moods,
+    h('button', { type: 'button', class: 'btn star-wide', onclick: draw }, 'Draw my chart'));
+  const s = sheet({ title: 'Books you have loved', body: [form, waiting], onClose: () => { open = false; } });
 }
 
 function chartSection(box, chart, again) {
   if (!readable(chart)) {
     box.replaceChildren(h('h2', {}, "Your reader's chart"),
-      h('p', { class: 'dim' }, "Name a few books you have loved. The stars will take it from there, with their usual confidence."),
+      h('p', { class: 'dim' }, "Pick a few books you loved and get a chart. It's astrology, so believe the parts you like."),
       wheel(null), h('button', { class: 'btn star-wide', onclick: openForm }, 'Draw my chart'));
     return;
   }
-  const L = layout(chart);
+  const L = layout(chart), saw = noticed(chart);
   const part = (name, label, item) => h('article', { class: 'star-part' }, icon(name),
     h('div', {}, h('h3', {}, h('span', {}, label + ' in '), item.name), h('p', {}, item.text)));
-  const wrong = h('button', { class: 'btn soft', onclick: () => {
-    const c = store.get().chart, seed = (Number(c.seed) || 0) + 1;
+  const wrong = h('button', { class: 'btn soft', onclick: async () => {
+    if (wrong.getAttribute('aria-disabled')) return;
+    const c = store.get().chart;
+    let found = foundIn(c);
+    const authors = authorsIn(c);
+    if (!found) { // a chart from before the stars read her books
+      wrong.setAttribute('aria-disabled', 'true');
+      wrong.textContent = 'Looking again';
+      found = await readMoods(c.loved, authors);
+      if (store.get().chart !== c) return;
+    }
+    const seed = (Number(c.seed) || 0) + 1;
     redrawn = true;
-    const ok = store.set('chart', castChart(c.loved, Array.isArray(c.moods) ? c.moods : [], seed, c.picks));
+    const ok = store.set('chart', castChart({ loved: c.loved, authors, moods: Array.isArray(c.moods) ? c.moods : [], found }, seed, c.picks));
     redrawn = false;
+    wrong.removeAttribute('aria-disabled');
+    wrong.textContent = 'The stars were wrong';
     toast(ok ? APOLOGIES[(seed - 1) % APOLOGIES.length] : "That didn't save. The old chart stands for now.");
   } }, 'The stars were wrong');
   box.replaceChildren(h('div', { class: 'star-result', tabindex: '-1' }, h('h2', {}, "Your reader's chart"), wheel(chart)),
+    saw ? h('p', { class: 'star-noticed' }, saw) : '',
     part('sun', 'Sun', find(SUNS, chart.picks.sun)),
     part('moon', 'Moon', find(MOONS, chart.picks.moon)),
     part('rising', 'Rising', find(RISINGS, chart.picks.rising)),
@@ -314,9 +396,9 @@ function cardSection(box) {
 
 export function mount(el) {
   const cardBox = h('section', { class: 'star-day' }), chartBox = h('section', { class: 'star-chart' });
-  el.append(h('header', { class: 'star-head' }, h('h1', {}, 'The stars'), h('p', { class: 'dim' }, 'Astrology for people who read past midnight.')),
+  el.append(h('header', { class: 'star-head' }, h('h1', {}, 'The stars'), h('p', { class: 'dim' }, 'Astrology, but about books.')),
     cardBox, chartBox,
-    h('section', { class: 'star-next' }, h('h2', {}, 'And after the last page?'), h('p', { class: 'dim' }, 'The sky has seen your pile. It has a suggestion anyway.'),
+    h('section', { class: 'star-next' }, h('h2', {}, 'What next?'), h('p', { class: 'dim' }, 'You have plenty to read already. Here's another one.'),
       h('button', { class: 'btn star-wide', onclick: () => openRec() }, 'What should I read next?')));
   const card = cardSection(cardBox);
   let chart = store.get().chart;

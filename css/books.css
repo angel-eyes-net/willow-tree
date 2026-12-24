@@ -92,3 +92,14 @@
 .book-save{position:sticky;bottom:0;z-index:1;padding-top:10px;background:var(--pond);box-shadow:0 60px 0 60px var(--pond);clip-path:inset(0 -20px -60px)}
 .book-save .btn{width:100%;min-height:50px;border-radius:25px}
 .book-problem{margin:0 0 10px;color:var(--rose);font-size:15px}
+
+/* matching titles, laid over what is below the field */
+.book-title-box{position:relative}
+.book-offers{position:absolute;z-index:3;left:0;right:0;top:100%;margin:4px 0 0;padding:0;list-style:none;overflow:hidden;border-radius:12px;background:var(--paper);color:var(--paper-ink);box-shadow:0 12px 28px rgba(0,0,0,.45)}
+.book-offers[hidden]{display:none}
+.book-offers li{display:flex;flex-direction:column;justify-content:center;height:48px;padding:0 13px;cursor:pointer;touch-action:manipulation}
+.book-offers li+li{border-top:1px solid rgba(44,42,36,.14)}
+.book-offers li[aria-selected=true],.book-offers li:active{background:#dfe6c6}
+.book-offers span,.book-offers small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book-offers span{font-size:16px;line-height:1.25}
+.book-offers small{font-size:13px;line-height:1.25;color:#5f5a4c}

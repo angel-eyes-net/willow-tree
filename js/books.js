@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { h, sheet, ask, toast, today, hash } from './ui.js';
 import { openQuote } from './quotes.js';
+import { suggest } from './known.js';
 
 const STATUS = [['reading', 'Reading'], ['finished', 'Finished'], ['want', 'Want to read']];
 const SUGGESTIONS = [
@@ -63,7 +64,7 @@ export function mount(el) {
     const books = find ? all.filter(b => plain(b.title + ' ' + text(b.author)).includes(find)) : all;
     const of = s => books.filter(b => b.status === s);
     if (!all.length) return shelf.replaceChildren(welcome());
-    if (!books.length) return shelf.replaceChildren(h('p', { class: 'book-none', role: 'status' }, 'Nothing on your shelf by that name. Perhaps it is still out in the world.'));
+    if (!books.length) return shelf.replaceChildren(h('p', { class: 'book-none', role: 'status' }, 'Nothing on your shelf by that name.'));
     shelf.replaceChildren(...[
       group('Reading now', 'book-covers', of('reading').sort((a, b) => text(b.addedAt).localeCompare(text(a.addedAt))), b => cover(b, () => openBook(b.id), true)),
       group('Finished', 'book-shelf', of('finished').sort(newest), spine),
@@ -73,7 +74,7 @@ export function mount(el) {
   function render() {
     const all = store.get().books;
     const done = all.filter(b => b.status === 'finished').length;
-    line.textContent = !all.length ? 'An empty shelf, and all the time in the world.'
+    line.textContent = !all.length ? 'Nothing here yet.'
       : done ? `${plural(done, 'book', 'books')} finished, ${plural(done, 'leaf', 'leaves')} on your willow.`
         : 'Your willow is waiting for its first leaf.';
     if (all.length < SEARCH_FROM && !search.value) searchBox.hidden = true;
@@ -90,6 +91,56 @@ const welcome = () => h('section', { class: 'book-welcome' },
   h('h2', {}, 'Is one of these yours?'),
   h('p', { class: 'dim' }, 'Tap one to put it on your shelf, or add your own.'),
   h('ul', { class: 'book-covers book-ledge', role: 'list' }, SUGGESTIONS.map(s => h('li', {}, cover(s, () => addBook(s))))));
+
+/* ---------- matching titles while she types ---------- */
+const ROW = 48;
+let offerId = 0;
+/**
+ * A list of up to five known books under a title field. It lies over what is below it,
+ * so nothing moves. Put the returned node in a positioned parent. onpick gets {title, author}.
+ */
+export function offers(input, onpick) {
+  const id = `book-offers-${++offerId}`;
+  let found = [], at = -1, turn = 0;
+  const list = h('ul', { class: 'book-offers', id, role: 'listbox', 'aria-label': 'Books by that name', hidden: true,
+    onmousedown: e => e.preventDefault() }); // keeps the field, and so the keyboard, as it is
+  const hide = () => { turn++; found = []; at = -1; draw(); };
+  const choose = b => { hide(); onpick({ title: b.title, author: b.author }); };
+  function draw() {
+    list.hidden = !found.length;
+    list.replaceChildren(...found.map((b, i) => h('li', { role: 'option', id: `${id}-${i}`, 'aria-selected': String(i === at), onclick: () => choose(b) },
+      h('span', {}, b.title), h('small', {}, b.author))));
+    input.setAttribute('aria-expanded', String(!list.hidden));
+    if (at < 0) input.removeAttribute('aria-activedescendant'); else input.setAttribute('aria-activedescendant', `${id}-${at}`);
+  }
+  async function look() {
+    const mine = ++turn, typed = input.value;
+    let books = typed.trim().length < 2 ? [] : await suggest(typed).catch(() => []);
+    if (mine !== turn || document.activeElement !== input) return;
+    // Only as many as fit above the keyboard.
+    const view = window.visualViewport;
+    const room = (view ? view.offsetTop + view.height : innerHeight) - input.getBoundingClientRect().bottom - 12;
+    found = books.slice(0, Math.max(2, Math.floor(room / ROW)));
+    at = -1;
+    draw();
+  }
+  for (const [k, v] of Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': id, 'aria-expanded': 'false' })) input.setAttribute(k, v);
+  input.addEventListener('focus', () => { suggest('').catch(() => {}); }); // fetches the list ahead of the first letter
+  input.addEventListener('input', look);
+  input.addEventListener('blur', hide);
+  input.addEventListener('keydown', e => {
+    if (list.hidden || e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const n = found.length + 1; // one step past the end is her own words again
+      at = (at + 1 + (e.key === 'ArrowDown' ? 1 : n - 1)) % n - 1;
+      draw();
+    } else if (e.key === 'Enter' && at >= 0) choose(found[at]);
+    else if (e.key === 'Escape') { e.stopPropagation(); hide(); }
+    else { if (e.key === 'Enter') hide(); return; }
+    e.preventDefault();
+  });
+  return list;
+}
 
 /* ---------- the sheets ---------- */
 /** New book sheet. prefill may hold any book fields. Nothing is stored until she saves. */
@@ -116,8 +167,13 @@ function form(book, from, unsaved = false) {
   const field = (key, props, tag = 'input') => h(tag, { value: d[key], oninput: e => { d[key] = e.target.value; check(); }, ...props });
   const title = field('title', { type: 'text', autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', maxlength: 300, 'aria-describedby': 'book-notice book-problem', 'aria-required': 'true' });
   const author = field('author', { type: 'text', autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', maxlength: 200 });
-  const thoughts = field('thoughts', { placeholder: 'A line, a feeling, a grievance', rows: 3 }, 'textarea');
+  const thoughts = field('thoughts', { placeholder: 'What did you think?', rows: 3 }, 'textarea');
   const date = field('finishedOn', { type: 'date', max: today() });
+  const known = offers(title, b => {
+    title.value = d.title = b.title;
+    author.value = d.author = b.author;
+    check();
+  });
   const notice = h('p', { class: 'book-notice', id: 'book-notice', role: 'status' });
   const problem = h('p', { class: 'book-problem', id: 'book-problem', role: 'alert' });
   const face = book && h('div', { class: `book-cover ${cloth(book)}`, 'aria-hidden': 'true' });
@@ -187,7 +243,7 @@ function form(book, from, unsaved = false) {
       : h('p', { class: 'dim' }, 'No lines saved from this one yet.'));
   };
   const body = h('form', { class: 'book-form', novalidate: true, onsubmit: save },
-    h('div', { class: book ? 'book-top' : null }, face, h('div', {}, h('label', {}, 'Title', title), h('label', {}, 'Author', author))),
+    h('div', { class: book ? 'book-top' : null }, face, h('div', {}, h('div', { class: 'book-title-box' }, h('label', {}, 'Title', title), known), h('label', {}, 'Author', author))),
     notice, state, leaves, dateBox, h('label', {}, 'Your thoughts', thoughts),
     book && h('section', { class: 'book-quotes' }, h('h3', {}, 'Lines you kept'), quotes,
       h('button', { type: 'button', class: 'btn soft', onclick: () => openQuote({ bookId: book.id }) }, 'Add a quote')),
