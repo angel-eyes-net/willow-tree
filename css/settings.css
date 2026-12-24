@@ -1,28 +1,44 @@
-.set-body h3{font:600 19px/1.25 var(--serif);margin:0 0 6px}
-.set-body p{font-size:16px;line-height:1.45}
-.set-card{margin:0 0 6px;padding:16px 16px 6px;border:1px solid var(--line);border-radius:16px;background:rgba(18,40,43,.6)}
-.set-warn{border-color:var(--rose);margin-bottom:14px}
-.set-part{padding:18px 0 16px;border-top:1px solid var(--line)}
-.set-part:first-child,.set-card+.set-part{border-top:0}
-.set-part:last-child{padding-bottom:0}
-.set-part .row{align-items:center}
-.set-steps{list-style:none;counter-reset:step;margin:0 0 12px;padding:0;font-size:16px;line-height:1.45}
-.set-steps li{counter-increment:step;display:flex;gap:12px;padding:6px 0}
-.set-steps li::before{content:counter(step);flex:none;width:26px;height:26px;border-radius:50% 50% 50% 4px;background:var(--moss);color:var(--moon);font-size:14px;line-height:26px;text-align:center}
-.set-steps b{color:var(--leaf);font-weight:600}
-.set-icon{width:21px;height:21px;margin:0 5px 0 2px;vertical-align:-4px;fill:none;stroke:var(--leaf);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.set-link{border:0;background:none;padding:10px 8px;color:var(--mist);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
-.set-body .set-last{margin-top:-6px;font-style:italic}
-.set-body .set-error{padding:10px 14px;border-left:3px solid var(--rose);border-radius:4px 12px 12px 4px;background:rgba(235,169,160,.12);color:var(--rose)}
-.set-pick{border:1px solid var(--line)}
-.set-paste{margin-top:8px}
-.set-paste summary{min-height:44px;display:flex;align-items:center;list-style:none;cursor:pointer;color:var(--mist);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line);touch-action:manipulation}
-.set-paste summary::-webkit-details-marker{display:none}
-textarea.set-text{min-height:130px;margin-bottom:14px;font:16px/1.4 ui-monospace,Menlo,monospace}
+/* Settings: the back endpaper of the book. Its drawings are made in js/settings.js. */
+.set-body h3{font:400 23px/1.2 var(--serif);margin:0 0 6px}
+.set-body p{font-size:17px;line-height:1.42}
+.set-body .btn{white-space:nowrap}
+.set-card{margin:0 -8px 16px;padding:28px 27px 38px}
+.set-card p:last-child{margin-bottom:0}
+.set-warn h3{color:var(--bad)}
+.set-body hr{margin:14px 0}
+.set-part:first-child{padding-top:2px}
+.set-part .row{align-items:center;gap:6px 14px}
+.set-spot{float:right;margin:-12px 0 -6px 12px}
+
+/* how to install */
+.set-steps{list-style:none;counter-reset:step;margin:0 0 6px;padding:0;font-size:17px;line-height:1.42}
+.set-steps li{counter-increment:step;display:flex;gap:11px;min-height:44px;padding:8px 0 6px;background:0 4px/36px 36px no-repeat}
+.set-steps li::before{content:counter(step);flex:none;width:36px;color:var(--ink);font:20px/29px var(--serif);text-align:center}
+.set-steps b{font-weight:600}
 .set-key{white-space:nowrap}
+.set-sign{display:inline-block;width:25px;height:25px;margin:-4px 3px 0 -3px;background:center/100% 100% no-repeat;vertical-align:middle}
+.set-new{display:block;margin:9px 0 2px;border-radius:13px}
+
+/* the backup, as a letter */
+.set-letter{height:150px;margin:0 0 12px;display:flex;align-items:flex-end;justify-content:center;text-align:center}
+.set-body .set-last{margin:0 20px 19px;color:var(--ink);font:italic 18px/1.2 var(--serif);word-spacing:.12em}
+.set-link{border:0;background-color:transparent;padding:10px 8px;color:var(--ink)}
+.set-body .set-error{padding:11px 14px 11px 19px;color:var(--bad)}
+.set-paste{margin-top:6px}
+.set-paste summary{min-height:44px;width:max-content;max-width:100%;padding:0 8px;display:flex;align-items:center;list-style:none;cursor:pointer;color:var(--ink);touch-action:manipulation}
+.set-paste summary::-webkit-details-marker{display:none}
+.set-paste label{margin-top:10px}
+textarea.set-text{min-height:130px;margin-bottom:14px;font:16px/1.4 ui-monospace,Menlo,monospace}
 input.set-file{display:none!important}
-.set-switch{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin:0 0 4px;color:var(--moon);font:600 19px/1.25 var(--serif);cursor:pointer}
-.set-switch input{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border:1px solid var(--mist);border-radius:16px;background:rgba(0,0,0,.25);cursor:pointer;transition:background .2s}
-.set-switch input::before{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--mist);transition:transform .2s}
-.set-switch input:checked{background:var(--leaf);border-color:var(--leaf)}
-.set-switch input:checked::before{background:#17302b;transform:translateX(20px)}
+
+/* the switch */
+.set-switch{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;margin:0 0 4px;color:var(--ink);font:400 21px/1.2 var(--serif);cursor:pointer}
+.set-switch input{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:64px;height:34px;margin:0;border:0;border-radius:17px;background:var(--off) 0 0/100% 100% no-repeat;cursor:pointer}
+.set-switch input::before{content:"";position:absolute;top:3px;left:4px;width:28px;height:29px;background:var(--dim) 0 0/100% 100% no-repeat;transition:transform .2s}
+.set-switch input:checked{background-image:var(--on)}
+.set-switch input:checked::before{background-image:var(--moon-art);transform:translateX(28px)}
+
+.set-switch input:focus-visible{outline-color:transparent}
+.set-switch input:focus-visible::after{content:"";position:absolute;top:-7px;right:-7px;bottom:-7px;left:-7px;border:6px solid transparent;border-image:var(--focus-art) 24/12px/0 stretch}
+
+.set-end{height:150px;margin:20px -20px calc(-26px - env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);box-sizing:content-box}

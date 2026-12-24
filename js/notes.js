@@ -2,6 +2,8 @@
 import { store } from './store.js';
 import { h, sheet, today, hash } from './ui.js';
 import { NOTES } from '../data/notes.js';
+import { dress, picture, forget, sprig, ring, shape, C } from './ink.js';
+import { paintDusk, paintFirefly, paintString, letterPart, sealHalf } from './cardart.js';
 
 // The words are the id, so whoever edits the list never has to number anything.
 const notes = NOTES.map(n => typeof n === 'string' ? { text: n } : n).map(n => ({ ...n, id: 'n' + hash(n.text).toString(36) }));
@@ -40,8 +42,12 @@ function markOpened(note, seen, date) {
   store.set('notesSeen', [...new Set([...seen, note.id])]);
 }
 
-const sprig = () => h('svg', { class: 'note-sprig', viewBox: '0 0 60 24', 'aria-hidden': 'true' },
-  h('path', { d: 'M4 14C18 8 38 8 56 12M14 11c0-5 4-8 8-8 0 5-3 8-8 8zM24 10c3 5 7 7 12 6-2-5-6-7-12-6zM35 9.500c1-5 5-7 9-6-1 4-4 6-9 6z' }));
+/** A drawing as an element of its own, hidden from readers. */
+const drawn = (cls, w, h_, draw) => h('span', { class: cls, 'aria-hidden': 'true', style: `width:${w}px;height:${h_}px;background-image:url(${picture('notes:' + cls, w, h_, draw)})` });
+const flourish = (c, w, h_, r) => {
+  for (const k of [-1, 1]) sprig(c, r, [[w / 2 + k * 5, 20], [w / 2 + k * 18, 14], [w / 2 + k * 32, 19], [w / 2 + k * 46, 13]], 9, 12);
+  shape(c, r, ring(w / 2, 19, 3, 3.2, 7, 0, r, 0.1), C.rose, 0.9);
+};
 
 export function openNote() {
   const now = new Date(), date = today(now);
@@ -50,13 +56,15 @@ export function openNote() {
   if (!note) return;
 
   const text = h('p', { class: 'note-text', tabindex: '-1' }, curly(note.text));
-  const letter = h('div', { class: 'note-letter' + (before ? ' is-open' : '') },
-    h('div', { class: 'note-mid' }, text),
-    h('div', { class: 'note-flap note-low', 'aria-hidden': 'true' }, h('div', { class: 'note-in' }, sprig()), h('div', { class: 'note-out' })),
+  const part = (cls, name, back, ...kids) => dress(h('div', { class: cls }, ...kids), letterPart(name, back), { key: 'notes:' + name + (back ? '-back' : ''), step: 4 });
+  const letter = h('div', { class: 'note-letter on-paper' + (before ? ' is-open' : '') },
+    part('note-mid', 'mid', false, text),
+    h('div', { class: 'note-flap note-low', 'aria-hidden': 'true' }, part('note-in', 'low', false, drawn('note-sprig', 110, 34, flourish)), part('note-out', 'low', true)),
     h('div', { class: 'note-flap note-top', 'aria-hidden': 'true' },
-      h('div', { class: 'note-in' }, now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })),
-      h('div', { class: 'note-out' }, h('span', { class: 'note-seal' },
-        h('svg', { viewBox: '0 0 24 24' }, h('path', { d: 'M12 20V9M12 9C9 4 5 7 5 14M12 9c3-5 7-2 7 5M12 10c-2-2-3 1-3 7M12 10c2-2 3 1 3 7' }))))));
+      part('note-in', 'top', false, now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })),
+      h('div', { class: 'note-out' }, part('note-outer', 'top', true),
+        h('span', { class: 'note-seal' }, [...[0, 1].map(side => drawn('note-half note-half-' + side, 64, 64, sealHalf(side))), drawn('note-half note-whole', 64, 64, sealHalf(null))]))),
+    h('div', { class: 'note-fly', 'aria-hidden': 'true' }, drawn('note-string', 132, 40, paintString), drawn('note-firefly', 84, 84, paintFirefly)));
 
   if (!before) {
     const unfold = h('button', { class: 'note-unfold', onclick: () => {
@@ -67,6 +75,11 @@ export function openNote() {
     } }, h('span', {}, 'Tap to unfold'));
     letter.append(unfold);
   }
-  sheet({ title: 'A firefly brought this', body: h('div', { class: 'note-stage' }, letter,
-    h('p', { class: 'note-after dim' }, 'There’s a new one tomorrow.')) });
+  const stage = dress(h('div', { class: 'note-stage on-night' }, letter,
+    h('p', { class: 'note-after dim' }, 'There’s a new one tomorrow.')), paintDusk, { key: 'notes:dusk', step: 8 });
+  sheet({ title: 'A firefly brought this', body: stage, onClose: () => { forget('notes:'); forget('own:notes:'); } });
+  // The flaps are as tall as it takes to meet in the middle, however long the note.
+  const measure = () => letter.style.setProperty('--flap', Math.max(92, Math.ceil(text.parentNode.offsetHeight / 2) + 6) + 'px');
+  measure();
+  if (document.fonts) document.fonts.ready.then(measure);
 }

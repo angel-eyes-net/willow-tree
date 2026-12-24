@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="A little reading tree.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#12282b">
+<meta name="theme-color" content="#17323a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Willow">
@@ -14,6 +14,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/fell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fell-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/text.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/tree.css">
 <link rel="stylesheet" href="css/books.css">
@@ -23,12 +26,13 @@
 <link rel="stylesheet" href="css/settings.css">
 </head>
 <body>
+<div id="ground" aria-hidden="true" hidden></div>
 <main id="view" tabindex="-1"></main>
 <nav id="tabs" aria-label="Sections">
-<button data-tab="tree"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V8M12 8C8 3 4 6 4 14M12 8c4-5 8-2 8 6M12 9c-2-2-4 1-4 8M12 9c2-2 4 1 4 8"/></svg>Tree</button>
-<button data-tab="books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-8-1.500v14c3-.5 6-.5 8 1.500 2-2 5-2 8-1.500v-14C17 4 14 4 12 6zM12 6v14"/></svg>Books</button>
-<button data-tab="quotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM13 8l3 3M4 22h16"/></svg>Quotes</button>
-<button data-tab="stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.500A8 8 0 119.500 5 6.500 6.500 0 0019 14.500zM17 3v5M14.500 5.500h5"/></svg>Stars</button>
+<button data-tab="tree"><i aria-hidden="true"></i>Tree</button>
+<button data-tab="books"><i aria-hidden="true"></i>Books</button>
+<button data-tab="quotes"><i aria-hidden="true"></i>Quotes</button>
+<button data-tab="stars"><i aria-hidden="true"></i>Stars</button>
 </nav>
 <div id="layer"></div>
 <div id="toast" role="status" aria-live="polite"></div>

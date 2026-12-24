@@ -1,4 +1,5 @@
 // Small shared helpers. User text always goes in as text, never as HTML.
+import { dress, dressControl } from './ink.js';
 const SVG = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'line', 'rect', 'defs', 'linearGradient', 'radialGradient', 'stop', 'use', 'text', 'title', 'clipPath', 'mask', 'filter']);
 /** h('button', {class:'btn', onclick:fn}, 'Save') creates an element (HTML or SVG). */
 export function h(tag, props = {}, ...kids) {
@@ -10,6 +11,7 @@ export function h(tag, props = {}, ...kids) {
     else el.setAttribute(k, v === true ? '' : v);
   }
   el.append(...kids.flat(9).filter(x => x !== null && x !== undefined && x !== false));
+  if (el.style && !SVG.has(tag)) dressControl(el); // buttons, fields and rules are drawn, see js/ink.js
   return el;
 }
 /** Bottom sheet. Returns { close }. body is a node or array of nodes. */
@@ -25,9 +27,10 @@ export function sheet({ title, body, onClose }) {
     if (back && back.isConnected) back.focus({ preventScroll: true });
     if (onClose) onClose();
   };
-  const panel = h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' },
-    h('header', {}, h('h2', {}, title), h('button', { class: 'x', 'aria-label': 'Close', onclick: close }, '×')), body);
-  const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } }, panel);
+  const head = h('header', {}, h('h2', {}, title), h('button', { class: 'x', 'aria-label': 'Close', onclick: close }, '×'));
+  const panel = h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' }, head, body);
+  dress(head, 'under');
+  const shade = h('div', { class: 'shade', onclick: e => { if (e.target === shade) close(); } }, h('div', { class: 'sheet-page' }, panel)); // the page keeps still while its words scroll
   const onKey = e => {
     if (document.getElementById('layer').lastElementChild !== shade) return;
     if (e.key === 'Escape') close();
@@ -55,7 +58,7 @@ let timer;
 export function toast(text) {
   const t = document.getElementById('toast');
   t.className = document.querySelector('.shade') ? 'up' : ''; // over a sheet, keep clear of its buttons
-  t.replaceChildren(h('span', {}, text));
+  t.replaceChildren(dress(h('span', {}, String(text).replace(/'/g, '’')), 'slip'));
   clearTimeout(timer);
   timer = setTimeout(() => t.replaceChildren(), 2800);
 }

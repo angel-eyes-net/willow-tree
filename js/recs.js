@@ -3,6 +3,8 @@ import { store } from './store.js';
 import { h, sheet, toast } from './ui.js';
 import { addBook } from './books.js';
 import { RECS, MOODS } from '../data/recs.js';
+import { dress, picture, forget } from './ink.js';
+import { paintCard, paintCover } from './cardart.js';
 
 const curly = t => t.replace(/'/g, '’');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -128,6 +130,24 @@ function because(rec, taste, last) {
   return lines[0][1];
 }
 
+/** The back of the deck, as a picture. */
+const deckBack = () => picture('recs:deck', 232, 358, (c, w, h_) => {
+  const e = document.createElement('canvas');
+  e.width = c.canvas.width; e.height = c.canvas.height;
+  paintCard(e, null);
+  c.drawImage(e, 0, 0, w, h_);
+  e.width = e.height = 0;
+});
+/** The book's cover, drawn once its lettering has loaded. */
+function coverOf(rec) {
+  const e = h('div', { class: 'note-cover', 'aria-hidden': 'true' });
+  const draw = () => { if (e.isConnected) e.style.backgroundImage = `url(${picture('recs:cover-' + rec.id, 150, 214, (c, w, h_, r) => paintCover(c, w, h_, r, { ...rec, title: curly(rec.title) }))})`; };
+  const fonts = document.fonts;
+  if (fonts && !(fonts.check('20px Fell') && fonts.check('italic 20px Fell'))) Promise.all([fonts.load('20px Fell'), fonts.load('italic 20px Fell')]).then(draw, draw);
+  else queueMicrotask(draw);
+  return e;
+}
+
 /** Draws a book she has not been shown, leaning towards her taste. again: the pile had run out and starts over. */
 function draw(mood, not, taste) {
   const pool = RECS.filter(r => (!mood || r.moods.includes(mood)) && !has(r));
@@ -157,16 +177,12 @@ export function openRec() {
     if (known && learnt === mine) taste = weigh(list, known);
   }
 
-  const front = h('div', { class: 'note-face note-front', tabindex: '-1' });
+  const front = h('div', { class: 'note-face note-front on-paper', tabindex: '-1' });
   const back = h('button', { class: 'note-face note-back', 'aria-label': 'Turn the card over', onclick: () => turnUp() },
-    h('span', {},
-      h('svg', { viewBox: '0 0 150 190', 'aria-hidden': 'true' },
-        h('path', { style: 'stroke:none;fill:var(--moon)', d: 'M106 20a22 22 0 1 0 16 36 19 19 0 0 1-16-36z' }),
-        h('path', { style: 'stroke-width:2.600', d: 'M72 166c3-32 1-56-1-78M73 116c8-8 14-16 18-28M72 104c-6-8-12-14-20-19' }),
-        h('path', { d: 'M71 88C60 66 34 72 26 98c-4 14-4 30-6 48M71 88C58 74 44 82 39 104c-2 14-1 28-3 42M71 88C63 82 56 92 54 112c-1 12 0 22-2 34M71 88c10-22 38-18 48 10 4 14 4 30 7 48M71 88c14-12 30-4 35 18 2 14 1 26 4 40M71 88c9-4 18 4 20 24 1 12 0 24 2 34' }),
-        h('path', { style: 'stroke:var(--mist);opacity:.7', d: 'M36 170h78M24 177h40M78 177h48M50 184h44' })),
-      'Turn it over'));
+    dress(h('span', { class: 'on-paper' }, 'Turn it over'), 'label-soft'));
+  dress(front, 'panel', { seed: 3, step: 4 });
   const card = h('div', { class: 'note-card' }, back, front);
+  const deck = h('div', { class: 'note-deck', style: `--deck:url(${deckBack()})` }, card);
   const acts = h('div', { class: 'note-acts' });
 
   const button = (label, onclick, soft = true) => h('button', { class: soft ? 'btn soft' : 'btn', type: 'button', onclick }, label);
@@ -194,9 +210,10 @@ export function openRec() {
     const reason = rec ? because(rec, taste, last) : '';
     if (rec) {
       prev = rec;
-      front.replaceChildren(h('h3', {}, curly(rec.title)), h('p', { class: 'note-by' }, rec.author), h('div', { class: 'note-rule' }),
+      forget('recs:cover-'); // one cover at a time
+      front.replaceChildren(coverOf(rec), h('h3', {}, curly(rec.title)), h('p', { class: 'note-by' }, rec.author), h('hr', { class: 'sprig' }),
         h('p', { class: 'note-why' }, curly(rec.why)),
-        reason ? h('p', { class: 'note-by', style: 'margin-top:18px;font-style:italic;line-height:1.4;overflow-wrap:break-word' }, curly(reason)) : '',
+        reason ? h('p', { class: 'note-by', style: 'margin-top:14px;font-style:italic;line-height:1.4;overflow-wrap:break-word' }, curly(reason)) : '',
         rec.headsUp ? h('p', { class: 'note-heads' }, 'Heads up: ' + rec.headsUp + '.') : '');
       if (got.only) toast('That’s the only one left in this pile.');
       else if (got.again) toast('You’ve seen the whole pile, so it’s been shuffled.');
@@ -221,17 +238,19 @@ export function openRec() {
     timer = setTimeout(turnUp, calm() ? 0 : 480);
   }
 
+  const chipArt = c => dress(c, c.getAttribute('aria-pressed') === 'true' ? 'label' : 'slip', { seed: 1 + c.textContent.length % 3 });
   const chips = [[null, 'Anything'], ...MOODS].map(([id, label]) => h('button', {
     class: 'note-mood', type: 'button', 'aria-pressed': String(id === mood), onclick: e => {
       mood = id;
-      chips.forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget)));
+      chips.forEach(c => { c.setAttribute('aria-pressed', String(c === e.currentTarget)); chipArt(c); });
       if (up) next(); // already looking at a card: swap it for one that fits
     } }, label));
 
+  chips.forEach(chipArt);
   face(false);
   learnTaste();
   const stop = store.subscribe(() => { learnTaste(); if (up) showActs(); });
-  sheet({ title: 'Your next book', onClose: () => { stop(); learnt = null; clearTimeout(timer); }, body: [
+  sheet({ title: 'Your next book', onClose: () => { stop(); learnt = null; clearTimeout(timer); forget('recs:'); }, body: [
     h('fieldset', { class: 'note-moods' }, h('legend', {}, 'What are you in the mood for?'), h('div', {}, chips)),
-    h('div', { class: 'note-deck' }, card), acts] });
+    deck, acts] });
 }

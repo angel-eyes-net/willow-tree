@@ -16,7 +16,8 @@ const names = (dir, list, ext) => list.split(' ').map(n => `${dir}/${n}.${ext}`)
 const FILES = [
   'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png',
   ...names('css', 'base tree books quotes stars notes settings', 'css'),
-  ...names('js', 'app store ui tree books quotes stars notes recs settings known', 'js'),
+  ...names('js', 'cardart app store ui ink scene tree books quotes stars notes recs settings known', 'js'),
+  ...names('fonts', 'fell fell-italic figures text text-italic text-bold text-ext hand', 'woff2'),
   ...names('data', 'chart cards notes recs library', 'js'),
 ];
 

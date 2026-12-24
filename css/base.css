@@ -1,43 +1,92 @@
-:root{
+@font-face{font-family:Fell;src:url(../fonts/fell.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Fell;font-style:italic;src:url(../fonts/fell-italic.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Figures;src:url(../fonts/figures.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+30-39}
+@font-face{font-family:"Willow Text";src:url(../fonts/text.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Willow Text";font-style:italic;src:url(../fonts/text-italic.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Willow Text";src:url(../fonts/text-bold.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:"Willow Text Ext";src:url(../fonts/text-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+100-2FF,U+1E00-1EFF}
+
+:root,.on-night{
   color-scheme:dark;
-  --night:#12282b; --pond:#1b3b3c; --moss:#2b5449; --leaf:#a9c98b; --leaf-deep:#6f9f6b;
-  --moon:#f6eed6; --paper:#f7f0dc; --paper-ink:#2c2a24; --rose:#eba9a0; --mist:#b9cfc6;
-  --line:rgba(185,207,198,.22);
-  --serif:"Iowan Old Style","Palatino Nova",Palatino,"Book Antiqua",Georgia,serif;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  --tabs:calc(58px + env(safe-area-inset-bottom));
+  /* what to write with: these change with the ground */
+  --ink:#f6ecca; --ink-soft:#c9d6c6; --rule:rgba(228,216,176,.34); --good:#cbdca8; --bad:#f7c6b9; --line-ink:#d3c79c;
+  /* older names for the same things */
+  --moon:var(--ink); --mist:var(--ink-soft); --line:var(--rule); --leaf:var(--good); --rose:var(--bad); --pond:#1f4549; --moss:#2b5449;
 }
+:root{
+  /* colours that stay put */
+  --night:#17323a; --leaf-deep:#6f9f6b; --paper:#ebdebc; --paper-pale:#f5ecd2; --paper-deep:#d9c79c; --paper-ink:#271b11; --brass:#c89e52;
+  --serif:Figures,Fell,"Willow Text Ext","Iowan Old Style",Palatino,Georgia,serif;
+  --text:"Willow Text","Willow Text Ext","Iowan Old Style",Palatino,Georgia,serif;
+  --sans:var(--text);
+  --tabs:calc(62px + env(safe-area-inset-bottom));
+}
+.sheet-page,.on-paper,.btn,#tabs,#toast span,textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=range]){
+  color-scheme:light;
+  --ink:#271b11; --ink-soft:#5b4a35; --rule:rgba(70,46,24,.36); --good:#3b5a2f; --bad:#8a2c35; --line-ink:#4a3421;
+  --moon:var(--ink); --mist:var(--ink-soft); --line:var(--rule); --leaf:var(--good); --rose:var(--bad); --pond:var(--paper); --moss:#c5cb9a;
+}
+.on-paper,.on-night{color:var(--ink)}
 *{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--night);color:var(--moon);font:17px/1.5 var(--serif);overflow-x:hidden;-webkit-tap-highlight-color:transparent}
-main{min-height:100vh;padding:calc(18px + env(safe-area-inset-top)) 20px calc(var(--tabs) + 24px);max-width:620px;margin:auto;outline:none}
-h1{font:600 34px/1.1 var(--serif);margin:0 0 6px}
-h2{font:600 22px/1.2 var(--serif);margin:28px 0 10px}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;background:var(--night)}
+body{margin:0;color:var(--ink);font:17px/1.5 var(--text);overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+#ground{position:fixed;z-index:-1;left:0;right:0;top:0;height:100vh;overflow:hidden;pointer-events:none}
+#ground canvas{display:block}
+main{min-height:100vh;padding:calc(18px + env(safe-area-inset-top)) 20px calc(var(--tabs) + 34px);max-width:620px;margin:auto;outline:none}
+h1{font:italic 400 44px/1.05 var(--serif);letter-spacing:-.01em;margin:0 0 6px}
+h2{font:400 26px/1.15 var(--serif);margin:28px 0 10px}
 p{margin:0 0 12px}
-.dim{color:var(--mist)}
+.dim{color:var(--ink-soft)}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;touch-action:manipulation}
-.btn{border:0;border-radius:24px;padding:10px 22px;background:var(--leaf);color:#17302b;font-weight:600}
-.btn.soft{background:var(--pond);color:var(--moon)}
-.btn.danger{background:transparent;color:var(--rose);border:1px solid currentColor}
-:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
-label{display:block;margin:0 0 14px;color:var(--mist);font-size:15px}
-input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{display:block;width:100%;margin-top:5px;padding:11px 13px;font-size:17px;color:var(--moon);background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;-webkit-appearance:none;appearance:none}
+.drawn{background-position:0 0;background-repeat:no-repeat;background-size:100% 100%}
+.spot{display:inline-block;flex:none;background:center/100% 100% no-repeat;vertical-align:middle}
+
+/* Labels cut from paper. The drawing is laid on by js/ink.js. */
+.btn,.btn.btn{border:0 solid transparent;border-radius:0;box-shadow:none;background-color:transparent;color:var(--ink)}
+.btn{padding:9px 25px 13px;min-height:50px;font:400 20px/1.2 var(--serif)}
+.btn.danger,.btn.btn.danger{color:var(--bad)}
+.btn:active,#tabs button:active{transform:scale(.97)}
+.btn:disabled{opacity:.55}
+:focus-visible{outline:2px solid var(--bad);outline-offset:3px}
+/* the same thing, drawn: for anything that is a piece of paper */
+.btn:focus-visible,.x:focus-visible,textarea:focus-visible,select:focus-visible,input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible{outline-color:transparent;border-style:solid;border-image:var(--focus-art) 24/12px/6px stretch}
+label{display:block;margin:0 0 14px;color:var(--ink-soft);font-size:16px}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{display:block;width:100%;margin-top:5px;padding:12px 14px;font-size:18px;color:var(--ink);background-color:transparent;border:1px solid transparent;border-radius:0;-webkit-appearance:none;appearance:none}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select{min-height:50px}
+select{padding-right:38px;text-overflow:ellipsis}
+::placeholder{color:var(--ink-soft);opacity:1}
 textarea{min-height:96px;resize:vertical}
-#tabs{position:fixed;z-index:5;left:0;right:0;bottom:0;height:var(--tabs);padding:4px 8px env(safe-area-inset-bottom);display:flex;justify-content:center;background:#0e2023;border-top:1px solid var(--line)}
-#tabs button{flex:1;max-width:140px;border:0;background:none;color:var(--mist);font:13px/1.2 var(--serif);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-#tabs svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-#tabs [aria-current]{color:var(--leaf)}
-.shade{position:fixed;inset:0;z-index:10;background:rgba(5,14,16,.65);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
-.sheet{width:100%;max-width:620px;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--pond);border-radius:22px 22px 0 0;padding:18px 20px calc(24px + env(safe-area-inset-bottom));animation:rise .28s ease-out}
-.sheet>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.sheet>header h2{margin:0}
-.x{border:0;background:none;color:var(--mist);width:44px;font-size:28px;line-height:1;margin-right:-10px}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-#toast{position:fixed;z-index:20;left:20px;right:20px;bottom:calc(var(--tabs) + 14px);text-align:center;pointer-events:none}
+hr{border:0;height:10px;margin:18px 0}
+hr.sprig{height:26px}
+
+/* The strip of paper at the foot */
+#tabs{position:fixed;z-index:5;left:0;right:0;bottom:0;height:var(--tabs);padding:0 4px env(safe-area-inset-bottom);display:flex;justify-content:center;color:var(--ink);background:var(--paper-deep)}
+#tabs .tab-strip{position:absolute;left:0;bottom:0;pointer-events:none}
+#tabs button{position:relative;flex:1;max-width:140px;border:0;background:none;padding:37px 0 0;font:16px/1 var(--serif);text-align:center}
+#tabs i{position:absolute;left:50%;top:-4px;width:46px;height:46px;margin-left:-23px;pointer-events:none}
+#tabs i canvas{position:absolute;left:0;top:0}
+#tabs .tab-on{opacity:0}
+#tabs [aria-current]{font-style:italic;font-size:17px}
+#tabs [aria-current] .tab-on{opacity:1}
+#tabs button:focus-visible{outline-offset:-3px}
+
+/* A sheet of paper laid over the page */
+.shade{position:fixed;inset:0;z-index:10;background:rgba(7,18,22,.66);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.sheet-page{position:relative;width:100%;max-width:620px;max-height:88vh;display:flex;flex-direction:column;color:var(--ink);background:var(--paper) var(--paper-art) 0 0/512px 512px;animation:rise .28s ease-out}
+.sheet-page::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 5px);height:22px;background:var(--tear-art,none) 50% 100%/100% 22px no-repeat;pointer-events:none}
+.sheet-page::after{content:"";position:absolute;left:0;right:0;top:0;height:13px;background:var(--paper) var(--paper-art) 0 0/512px 512px;-webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent);pointer-events:none} /* words slip under the tear, not off a straight edge */
+.shade:nth-child(even) .sheet-page::before{background-image:var(--tear-art-2,none)}
+.sheet{flex:0 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 20px calc(26px + env(safe-area-inset-bottom));outline:none}
+.sheet>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:6px}
+.sheet>header h2{margin:0;font-size:28px;overflow-wrap:anywhere}
+.x{flex:none;border:0 solid transparent;background-color:transparent;color:transparent;width:44px;height:44px;padding:0;font-size:20px;line-height:1;margin-right:-10px}
+.row{display:flex;gap:8px 10px;flex-wrap:wrap}
+#toast{position:fixed;z-index:20;left:16px;right:16px;bottom:calc(var(--tabs) + 16px);text-align:center;pointer-events:none}
 #toast.up{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
-.sheet .btn.soft{background:var(--moss)}
-#toast span{display:inline-block;background:var(--paper);color:var(--paper-ink);padding:10px 18px;border-radius:20px;animation:rise .25s}
+#toast span{display:inline-block;color:var(--ink);padding:13px 24px 19px;font-size:17px;line-height:1.35;animation:rise .25s}
+@media(max-width:350px){h1{font-size:37px}.btn{padding-left:21px;padding-right:21px}}
 @keyframes fade{from{opacity:0}}
 @keyframes rise{from{transform:translateY(30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
