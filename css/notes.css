@@ -1,0 +1,60 @@
+/* ---- the folded note ---- */
+.note-stage{position:relative;padding:6px 0 4px;text-align:center}
+.note-stage::before{content:"";position:absolute;inset:0 -20px 0;background:radial-gradient(closest-side,rgba(246,238,214,.17),rgba(246,238,214,0));pointer-events:none}
+.note-letter{position:relative;width:min(300px,100%);margin:0 auto 10px;padding:92px 0;-webkit-perspective:900px;perspective:900px;color:var(--paper-ink);-webkit-filter:drop-shadow(0 12px 16px rgba(0,0,0,.35));filter:drop-shadow(0 12px 16px rgba(0,0,0,.35))}
+.note-mid{display:flex;align-items:center;justify-content:center;min-height:180px;padding:10px 26px;background:linear-gradient(#eee4c9,var(--paper) 14%,var(--paper) 86%,#efe5cb)}
+.note-text{margin:0;font-size:23px;line-height:1.4;font-style:italic;outline:none;visibility:hidden;opacity:0;transition:opacity .6s .5s}
+.is-open .note-text{visibility:visible;opacity:1}
+.note-flap{position:absolute;left:0;right:0;height:92px;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.45,.05,.3,1)}
+.note-top{top:0;transform-origin:50% 100%;transform:rotateX(-180deg)}
+.note-low{bottom:0;transform-origin:50% 0;transform:rotateX(180deg);transition-delay:.22s}
+.is-open .note-top,.is-open .note-low{transform:none}
+.note-in,.note-out{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.note-in{background:var(--paper);font-size:14px;color:#6d6650}
+.note-top .note-in{border-radius:4px 4px 0 0;background:linear-gradient(var(--paper) 80%,#eee4c9)}
+.note-low .note-in{border-radius:0 0 4px 4px;background:linear-gradient(#eee4c9,var(--paper) 20%)}
+.note-out{transform:rotateX(180deg);background:linear-gradient(#efe5cb,#e3d7b7)}
+.note-top .note-out{border-bottom:1px solid #cbbd98;border-radius:0 0 3px 3px;background:linear-gradient(#f4ebd3,#eadfc2)}
+.note-low .note-out{border-radius:3px 3px 0 0}
+.note-seal{position:absolute;left:50%;bottom:-25px;width:50px;height:50px;margin-left:-25px;border-radius:50% 47% 52% 48%;background:radial-gradient(circle at 36% 30%,#f3bfb6,var(--rose) 45%,#c98279);box-shadow:0 2px 5px rgba(60,30,20,.35);display:flex;align-items:center;justify-content:center;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.note-seal svg,.note-sprig{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.note-seal svg{width:32px;height:32px;stroke:#8e4d47;stroke-width:1.4}
+.note-sprig{width:76px;height:30px;stroke:#5d865b;stroke-width:1.3}
+.note-unfold{position:absolute;inset:0;z-index:2;width:100%;border:0;background:none;color:var(--moon);display:flex;align-items:flex-end;justify-content:center;padding:0 0 38px;border-radius:12px}
+.note-after{position:relative;margin:0;font-size:15px;visibility:hidden;opacity:0;transition:opacity .6s 1s}
+.is-open+.note-after{visibility:visible;opacity:1}
+
+/* ---- her next book ---- */
+.note-moods{border:0;margin:0 0 16px;padding:0}
+.note-moods legend{padding:0;margin-bottom:8px;color:var(--mist);font-size:16px}
+.note-moods div{display:flex;gap:8px;margin:0 -20px;padding:4px 20px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.note-moods div::-webkit-scrollbar{display:none}
+.note-mood{flex:none;border:1px solid var(--line);border-radius:22px;padding:8px 14px;background:none;color:var(--moon);font-size:16px;line-height:1.2}
+.note-mood[aria-pressed=true]{background:var(--moon);border-color:var(--moon);color:var(--paper-ink)}
+.note-deck{position:relative;width:min(300px,100%);margin:0 auto 18px;-webkit-perspective:1100px;perspective:1100px}
+.note-deck::before,.note-deck::after{content:"";position:absolute;inset:0;border-radius:16px;background:var(--night);border:1px solid var(--line)}
+.note-deck::before{transform:rotate(-3deg)}
+.note-deck::after{transform:rotate(2deg)}
+.note-card{position:relative;z-index:1;display:grid;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.4,.1,.3,1)}
+.note-card.is-up{transform:rotateY(180deg)}
+.note-face{grid-area:1/1;min-height:340px;border-radius:16px;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.note-back{width:100%;padding:12px;border:1px solid #4c7467;background:var(--night);color:var(--moon);display:flex}
+.note-back>span{flex:1;align-self:stretch;border:1px solid rgba(246,238,214,.35);border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.note-back svg{width:150px;height:190px;fill:none;stroke:var(--leaf);stroke-width:1.3;stroke-linecap:round}
+.note-front{transform:rotateY(180deg);background:var(--paper);color:var(--paper-ink);padding:28px 24px;display:flex;flex-direction:column;justify-content:center;text-align:center;outline:none}
+.note-front h3{margin:0 0 6px;font:600 27px/1.18 var(--serif);overflow-wrap:break-word}
+.note-by{margin:0;color:#645d49}
+.note-rule{width:44px;height:1px;margin:18px auto;background:#d3a79b}
+.note-why{margin:0;font-size:18px;line-height:1.45}
+.note-heads{margin:18px 0 0;font-size:14px;line-height:1.4;color:#87483f}
+.note-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:98px;align-content:flex-start}
+.note-acts .btn{padding:10px 18px}
+.note-acts .soft{background:var(--moss)}
+.note-acts p{width:100%;margin:0;text-align:center}
+.note-acts[hidden]{display:flex;visibility:hidden}
+
+/* Safari does not hide the backs of the flaps reliably, so swap faces mid-fold. */
+.note-in,.note-out{transition:visibility 0s .4s}
+.note-low .note-in,.note-low .note-out{transition-delay:.62s}
+.note-in,.is-open .note-out{visibility:hidden}
+.is-open .note-in{visibility:visible}

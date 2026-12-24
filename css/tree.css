@@ -1,0 +1,58 @@
+/* Home: the willow */
+main.view-tree{min-height:0;padding:0}
+.tree-scene{position:fixed;left:0;right:0;top:0;bottom:var(--tabs);overflow:hidden;background:#1c4047;-webkit-user-select:none;user-select:none}
+.tree-art{position:absolute;inset:0;cursor:pointer}
+.tree-back{position:absolute;inset:0;width:100%;height:100%}
+
+/* Each curtain is its own layer, so swaying only moves a finished picture. */
+.tree-sway{position:absolute;overflow:visible;pointer-events:none;transform-origin:50% 0;will-change:transform;animation:tree-sway 9s ease-in-out infinite alternate}
+.tree-front{animation-duration:7s}
+@keyframes tree-sway{from{transform:skewX(-.75deg)}to{transform:skewX(.85deg)}}
+
+.tree-wait{transform:scale(0)}
+.tree-open{transform-origin:0 0;animation:tree-open 1.9s cubic-bezier(.3,1.35,.5,1) both}
+@keyframes tree-open{0%{transform:scale(0) rotate(-50deg)}35%{transform:scale(.22,.8) rotate(-24deg)}70%{transform:scale(1.35,1.3) rotate(7deg)}100%{transform:none}}
+
+.tree-koi{position:absolute;width:76px;height:76px;margin:-38px;transform:scaleY(.68);opacity:.6;pointer-events:none}
+.tree-koi svg{display:block;width:100%;height:100%;will-change:transform;animation:tree-swim 34s linear infinite}
+@keyframes tree-swim{to{transform:rotate(360deg)}}
+
+.tree-spark{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:radial-gradient(circle,#fff6cf 0 12%,rgba(246,226,150,.45) 24%,rgba(246,226,150,0) 68%);pointer-events:none;will-change:transform,opacity;animation:tree-drift 10s ease-in-out infinite}
+@keyframes tree-drift{0%,100%{transform:none;opacity:.15}20%{opacity:.95}45%{transform:translate(16px,-22px);opacity:.3}65%{opacity:.9}80%{transform:translate(-9px,-32px);opacity:.2}}
+
+.tree-top{position:absolute;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) 12px 0 22px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.tree-top button{pointer-events:auto}
+.tree-top h1{margin:0;font-size:40px;font-weight:500;font-style:italic;letter-spacing:-.01em;text-shadow:0 1px 14px rgba(10,28,32,.6)}
+.tree-count p,.tree-count button{margin:0;padding:0;font-size:17px;line-height:24px;color:#d5e3d6;text-shadow:0 1px 8px rgba(10,28,32,.8)}
+.tree-count button{display:flex;align-items:center;gap:5px;border:0;background:none;min-height:44px;margin-top:-8px;padding-right:12px}
+.tree-count svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.tree-set{width:44px;height:44px;border:0;background:none;color:#d5e3d6;padding:10px}
+.tree-set svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+
+.tree-fly{position:absolute;width:104px;height:64px;margin:-28px -52px;padding:36px 0 0;border:0;background:none;color:var(--moon);text-align:center}
+.tree-fly i{position:absolute;left:50%;top:-4px;width:64px;height:64px;margin-left:-32px;border-radius:50%;background:radial-gradient(circle,#fffbe6 0 6%,rgba(250,230,150,.6) 11%,rgba(246,220,140,.2) 34%,rgba(246,220,140,0) 68%);opacity:.75;will-change:transform,opacity;animation:tree-hover 6s ease-in-out infinite}
+.tree-bright i{width:104px;height:104px;margin-left:-52px;top:-24px;opacity:1;animation:tree-hover 6s ease-in-out infinite,tree-pulse 2.6s ease-in-out infinite}
+@keyframes tree-hover{0%,100%{transform:none}30%{transform:translate(5px,-6px)}65%{transform:translate(-6px,-2px)}}
+@keyframes tree-pulse{0%,100%{opacity:.72}50%{opacity:1}}
+.tree-hint{position:relative;display:block;font-size:15px;line-height:20px;font-style:italic;color:#e3e6d2;text-shadow:0 1px 6px #0f2529,0 0 3px #0f2529}
+.tree-bright .tree-hint{color:#fff3cc}
+
+.tree-add{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);white-space:nowrap;min-height:48px;padding:0 28px;box-shadow:0 6px 22px rgba(6,20,22,.45)}
+
+.tree-kind{font:600 17px/1.3 var(--serif);margin:16px 0 4px;color:var(--moon)}
+.tree-tip{margin:0 0 4px;font-size:15px}
+.tree-list{list-style:none;margin:0;padding:0}
+.tree-row{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.tree-row svg{flex:none;width:16px;height:29px}
+.tree-row span{overflow-wrap:anywhere;line-height:1.3}
+.tree-row small{display:block;font-size:15px;color:var(--mist)}
+
+@media(prefers-reduced-motion:reduce){
+  .tree-sway,.tree-koi svg,.tree-spark,.tree-fly i,.tree-open{animation:none!important}
+  .tree-spark{opacity:.7}
+}
+/* On its side there is little shore, so the button steps out of the way. */
+@media(max-height:480px){.tree-add{left:auto;right:24px;transform:none}}
+@media(max-width:340px){.tree-add{bottom:8px;min-height:44px}}
+
+.tree-hint{white-space:nowrap}

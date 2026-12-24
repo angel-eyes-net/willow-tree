@@ -42,6 +42,19 @@ function commit(next) {
   subs.forEach(f => f(state));
   return true;
 }
+// Another window may have saved since this one loaded: pick its changes up.
+function reread() {
+  try {
+    const text = localStorage.getItem(KEY);
+    if (!text || text === JSON.stringify(state)) return;
+    state = upgrade(JSON.parse(text)); locked = false;
+  } catch (e) { locked = true; return; }
+  subs.forEach(f => f(state));
+}
+if (typeof window !== 'undefined') {
+  addEventListener('storage', e => { if (e.key === KEY) reread(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reread(); });
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const store = {
@@ -63,7 +76,9 @@ export const store = {
   exportText: () => locked ? localStorage.getItem(KEY) : JSON.stringify(state, null, 1),
   /** Replace everything with a backup. Throws if the text is not a Willow backup. */
   importText(text) {
-    const next = upgrade(JSON.parse(text));
+    const raw = JSON.parse(text);
+    if (!isObj(raw) || !Array.isArray(raw.books) || !Array.isArray(raw.quotes)) throw new Error('Not a Willow backup');
+    const next = upgrade(raw);
     const was = locked; locked = false;
     if (!commit(next)) { locked = was; throw new Error('Could not save'); }
   },

@@ -1,0 +1,86 @@
+.star-head p{margin:0}
+.star-day,.star-chart{scroll-margin-top:calc(12px + env(safe-area-inset-top))}
+.star-day{text-align:center}
+.star-day h2{margin-top:22px}
+.star-small{font-size:15px}
+.star-wide{display:block;width:100%}
+
+/* the daily card */
+.star-card{display:block;width:220px;height:340px;margin:4px auto 18px;padding:0;border:0;background:none;border-radius:18px;-webkit-perspective:1100px;perspective:1100px;text-align:center}
+.star-flip{display:block;position:relative;width:100%;height:100%;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.1,.2,1)}
+.star-card.up .star-flip{transform:rotateY(180deg)}
+.star-face{position:absolute;inset:0;overflow:hidden;border-radius:18px;-webkit-backface-visibility:hidden;backface-visibility:hidden;box-shadow:0 14px 34px rgba(0,0,0,.36)}
+.star-face svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.300;stroke-linecap:round;stroke-linejoin:round}
+.star-face .star-fill{fill:currentColor;stroke:none}
+.star-face.back{background:#1d4240;color:rgba(169,201,139,.7);-webkit-transform:rotateY(0);transform:rotateY(0)}
+.back .star-moonlit{fill:var(--moon);stroke:none;opacity:.94}
+.back .crater{stroke:#cfc7ac}
+.back .frond{stroke:#8fb47c;stroke-width:1.100;fill:#2b5449}
+.back .branch{stroke-width:2}
+.back .ripple{stroke:var(--moon);opacity:.5}
+.back .star-fill{fill:var(--rose)}
+.star-face.front{background:var(--paper);color:#24504a;-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+.front .thin{stroke-width:.8;opacity:.6}
+.front .rose{stroke:#b8635c}
+.front .star-num{fill:currentColor;stroke:none;font:13px var(--serif);letter-spacing:.12em;text-anchor:middle}
+.front .star-fill{opacity:.75}
+.star-name{position:absolute;left:24px;right:24px;top:266px;height:48px;display:flex;align-items:center;justify-content:center;font:600 19px/1.15 var(--serif);color:var(--paper-ink)}
+.star-reading{min-height:52px}
+.star-says{font-size:19px;line-height:1.5;text-align:left;animation:fade .6s}
+.star-prompt{text-align:left;margin:16px 0;padding:2px 0 2px 16px;border-left:2px solid var(--rose);font-style:italic;animation:fade .9s}
+.star-prompt small{display:block;color:var(--rose);font-size:14px;font-style:normal}
+.star-after p{margin:0}
+
+/* the chart */
+.star-chart{margin-top:44px}
+.star-result{outline:none;scroll-margin-top:calc(12px + env(safe-area-inset-top))}
+.star-wheel{display:block;width:calc(100% + 20px);max-width:460px;margin:12px -10px 20px;fill:none;stroke-linecap:round;stroke-linejoin:round;animation:fade .8s}
+@media(min-width:500px){.star-wheel{margin-left:auto;margin-right:auto}}
+.star-rings{stroke:var(--mist);stroke-width:.8;opacity:.62}
+.star-rings .faint{opacity:.4}
+.star-petals{stroke:var(--leaf);stroke-width:.8;opacity:.5}
+.star-dust{fill:var(--moon);opacity:.45}
+.star-signs{stroke:var(--mist);stroke-width:1.900}
+.star-signs .hers{stroke:var(--rose);stroke-width:2.700}
+.star-web{stroke:var(--moon);stroke-width:.6;opacity:.2}
+.star-web.near{stroke:var(--leaf);stroke-width:1.100;opacity:.8}
+.star-heart{fill:var(--moon);opacity:.85}
+.star-book{fill:var(--moon);animation:fade .7s backwards}
+.star-book text{font:600 13px var(--serif);fill:var(--moon);stroke:#1b3b3c;stroke-width:3;paint-order:stroke}
+.star-planet circle{fill:#15302f;stroke:currentColor;stroke-width:1}
+.star-planet path{stroke:currentColor;stroke-width:1.700}
+.star-sun{color:#efcf8a}
+.star-moon{color:var(--moon)}
+.star-rising{color:var(--leaf)}
+.star-planet.star-moon path,.star-icon.star-moon path{fill:currentColor}
+.star-part{display:flex;gap:14px;margin:0 0 22px}
+.star-icon{flex:none;width:30px;height:30px;margin-top:1px;fill:none;stroke:currentColor;stroke-width:1.500;stroke-linecap:round;stroke-linejoin:round}
+.star-part h3{font:600 21px/1.25 var(--serif);margin:0 0 5px}
+.star-part h3 span{color:var(--mist);font-weight:400}
+.star-part p{margin:0}
+.star-sub{font:600 19px/1.2 var(--serif);margin:32px 0 12px}
+.star-houses{list-style:none;margin:0;padding:0}
+.star-houses li{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.star-houses b{flex:none;width:30px;text-align:center;color:var(--leaf);font-size:19px}
+.star-houses cite,.star-houses small,.star-houses span{display:block;overflow-wrap:anywhere}
+.star-houses small{font-size:15px;color:var(--rose)}
+.star-pisces{display:flex;gap:14px;align-items:flex-start;margin:18px 0 24px;padding:18px 0 0;border-top:1px solid var(--line);font-style:italic}
+.star-pisces svg{flex:none;width:30px;height:26px;fill:none;stroke:var(--rose);stroke-width:1.700;stroke-linecap:round}
+.star-actions .btn{flex:1 1 auto;padding:10px 16px}
+.star-next{margin-top:44px;padding-bottom:12px}
+
+/* choosing books */
+.sheet .star-count{margin:0 0 6px;font-size:15px}
+.star-chosen{list-style:none;margin:0;padding:0}
+.star-chosen li{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.star-chosen .x{flex:none}
+.star-add{display:flex;gap:10px;align-items:flex-end;margin:14px 0 6px}
+.star-add label{flex:1;margin:0}
+.star-add .btn{background:var(--moss);min-height:49px}
+.star-form h3{font:600 17px/1.3 var(--serif);margin:20px 0 8px}
+.star-chips{display:flex;flex-wrap:wrap;gap:8px}
+.star-chip{max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:22px;padding:8px 15px;background:rgba(0,0,0,.14);text-align:left;font-size:16px;line-height:1.3}
+.star-chip[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:#17302b}
+.sheet .star-small{margin:-4px 0 10px}
+.sheet .star-wide{margin-top:24px}
+@media(prefers-reduced-motion:reduce){.star-book{animation-delay:0s!important}}

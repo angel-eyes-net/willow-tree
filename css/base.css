@@ -35,6 +35,8 @@ textarea{min-height:96px;resize:vertical}
 .x{border:0;background:none;color:var(--mist);width:44px;font-size:28px;line-height:1;margin-right:-10px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 #toast{position:fixed;z-index:20;left:20px;right:20px;bottom:calc(var(--tabs) + 14px);text-align:center;pointer-events:none}
+#toast.up{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
+.sheet .btn.soft{background:var(--moss)}
 #toast span{display:inline-block;background:var(--paper);color:var(--paper-ink);padding:10px 18px;border-radius:20px;animation:rise .25s}
 @keyframes fade{from{opacity:0}}
 @keyframes rise{from{transform:translateY(30px);opacity:0}}

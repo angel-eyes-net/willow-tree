@@ -32,13 +32,14 @@ export function sheet({ title, body, onClose }) {
     if (document.getElementById('layer').lastElementChild !== shade) return;
     if (e.key === 'Escape') close();
     if (e.key === 'Tab') {
-      const f = [...panel.querySelectorAll('button,input,textarea,select,a[href]')].filter(x => !x.disabled);
+      const f = [...panel.querySelectorAll('button,input,textarea,select,summary,a[href]')].filter(x => !x.disabled && x.getClientRects().length && (x.matches('summary') || !x.closest('details:not([open])')));
       if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === panel)) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
     }
   };
   document.addEventListener('keydown', onKey);
   document.body.style.overflow = 'hidden';
+  document.getElementById('toast').replaceChildren();
   document.getElementById('layer').append(shade);
   panel.focus({ preventScroll: true });
   return { close };
@@ -53,6 +54,7 @@ export const ask = (title, text, yes = 'Yes') => new Promise(done => {
 let timer;
 export function toast(text) {
   const t = document.getElementById('toast');
+  t.className = document.querySelector('.shade') ? 'up' : ''; // over a sheet, keep clear of its buttons
   t.replaceChildren(h('span', {}, text));
   clearTimeout(timer);
   timer = setTimeout(() => t.replaceChildren(), 2800);
