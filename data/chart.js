@@ -28,7 +28,7 @@ export const SUNS = [
     text: "You like the ones who aren't really good people. If there's a villain with a soft side, that's your favorite character." },
   { id: 'candlelit-corridors', name: "Haunted Houses", tags: ['gothic', 'mystery', 'fangs'],
     text: "You like old houses, long hallways and doors that should stay closed. A book can be a little scary and still feel cozy to you." },
-  { id: 'fourth-walls', name: "Fleabag", tags: ['wit', 'messy'],
+  { id: 'fourth-walls', name: "Dark Humor", tags: ['wit', 'messy'],
     text: "You like it when something is funny and sad at the same time. You're a bit like that yourself." },
   { id: 'forbidden-shelves', name: "Secret Books", tags: ['academia', 'magic'],
     text: "You're curious about everything. If a story has an old book that nobody is allowed to open, you want to know what's in it." },

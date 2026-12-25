@@ -7,7 +7,7 @@
 //
 // This file is public on GitHub, so keep names, birthdays and private things out of it.
 export const NOTES = [
-  { first: true, text: "hey schat, je licht altijd op wanneer je over boeken praat, en ik hou daarvan, dus ik heb deze app voor je gemaakt. elk boek dat je toevoegt verandert in een blaadje in de boom. hoop dat je het leuk vindt :)" },
+  { first: true, text: "hey schat, je licht altijd op wanneer je over boeken praat, en ik hou daarvan, dus ik heb deze app voor je gemaakt. elk boek dat je uitleest verandert in een blaadje in de boom. hoop dat je het leuk vindt :)" },
 
   // Sweet
   "you look pretty today",

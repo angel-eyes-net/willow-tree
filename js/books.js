@@ -7,11 +7,6 @@ import { suggest } from './known.js';
 import { INK, C, LEAF, N, dice, mix, rgb, hex, clamp, ink, line as rule, wash, blob, poly, ring, hatch, blooms, sprig, tube, shape, edge, sheetOfPaper, layPaper, grain, canvas, picture, forget, dress, drawSpot } from './ink.js';
 
 const STATUS = [['reading', 'Reading'], ['finished', 'Finished'], ['want', 'Want to read']];
-const SUGGESTIONS = [
-  { title: 'Alchemised', author: 'SenLinYu', cloth: 5 },
-  { title: 'Fleabag: The Scriptures', author: 'Phoebe Waller-Bridge', cloth: 6 },
-  { title: 'Nevermore', author: '', cloth: 3 },
-];
 const CLOTHS = 9;
 const SEARCH_FROM = 9;
 const NOT_SAVED = 'That didn’t save. What you wrote is still here, so try again.';
@@ -22,10 +17,7 @@ const plain = s => text(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLo
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const stars = b => Math.max(0, Math.min(5, Math.round(Number(b.rating) || 0)));
 const newest = (a, b) => text(b.finishedOn).localeCompare(text(a.finishedOn)) || text(b.addedAt).localeCompare(text(a.addedAt));
-const clothOf = b => {
-  const own = SUGGESTIONS.find(s => plain(s.title) === plain(b.title)); // keeps the colour she picked it in
-  return own ? own.cloth : hash(b.id || '') % CLOTHS;
-};
+const clothOf = b => hash(b.id || '') % CLOTHS;
 const spoken = b => [text(b.title), text(b.author) && 'by ' + b.author, stars(b) && `${stars(b)} out of 5 leaves`].filter(Boolean).join(', ');
 /* ---------- bindings ---------- */
 const DARK = '#2a190f', PALE = '#f8ecca';
@@ -196,7 +188,7 @@ function drawSpine(c, m, x, y, a = 0) {
 
 /** A front board, 106 by 154 on a ground of 112 by 162. */
 function drawCover(c, b, x, y, ribbon = true) {
-  const B = binding({ id: b.id || b.title, title: b.title && SUGGESTIONS.some(s => plain(s.title) === plain(b.title)) ? b.title : b.id ? '' : b.title }), r = dice(B.seed + 5), w = 104, h = 150;
+  const B = binding({ id: b.id || b.title, title: b.id ? '' : b.title }), r = dice(B.seed + 5), w = 104, h = 150;
   c.save(); c.translate(x + 1, y + 3);
   c.fillStyle = 'rgba(6,14,16,.24)'; for (const d of [2, 4, 6]) { poly(c, [[d, d], [w + d, d], [w + d, h + d * .7 + 2], [d, h + d * .7 + 2]]); c.fill(); }
   if (ribbon) { const q = r.in(70, 82); const e = r.pm(3), R = [[q - 4, h - 5], [q + 4, h - 5], [q + 5, h + 8], [q + 4 + e, h + 24], [q + e, h + 19.5], [q - 4 + e, h + 23], [q - 3, h + 8]]; poly(c, R.map(p => [p[0] + 2.4, p[1] + 1.4])); c.fillStyle = 'rgba(8,8,10,.4)'; c.fill(); poly(c, R); c.fillStyle = rgb(C.rose); c.fill(); c.save(); poly(c, R); c.clip(); wash(c, square([[q + 1, h], [q + 8, h], [q + 8, h + 28], [q + 1 + e, h + 28]]), C.wine, .5, 2, .8, r); c.restore(); R.forEach((p, i) => i && rule(c, r, p, R[(i + 1) % 7], 1.1)); }
@@ -356,6 +348,7 @@ function bookcase(books, wide) {
     else if (room > 6) { const s = room / row.books.length; if (s < 3) row.books.forEach((q, n) => { q.x += s * n; }); }
     rows.push(row);
   }
+  if (!all.length) rows.push({ books: [], things: ['ivy', 'candle', 'guineapig'].map((name, k) => ({ name, x: [left + 14, wide / 2 - THINGS.candle.w / 2, right - THINGS.guineapig.w - 14][k] })) }); // waiting for the first one
   const top = 20;
   return { cls: 'book-spine', high: top + rows.length * ROWH + 16, tiles: rows.map((row, k) => ({
     key: ['case', wide, k, k === rows.length - 1, ...row.books.map(q => sig(q.m.b) + q.x.toFixed(1) + q.a.toFixed(3))].join('|'), x: 0, y: k ? top + k * ROWH : 0, w: wide, h: ROWH + (k ? 0 : top) + (k === rows.length - 1 ? 16 : 0),
@@ -374,7 +367,7 @@ function bookcase(books, wide) {
     } })),
     seats: rows.flatMap((row, k) => row.books.map(q => ({ b: q.m.b, x: q.x, y: top + k * ROWH + ROWH - BOARD + 2 - q.m.h, w: q.m.w, h: q.m.h, a: q.a, col: rgb(q.m.B.col) }))) };
 }
-const endOf = row => { const l = row.books[row.books.length - 1]; return l.x + l.m.w; };
+const endOf = row => { const l = row.books[row.books.length - 1]; return l ? l.x + l.m.w : POST + 12; };
 /** An old web in the corner, not quite whole. */
 function web(c, r, x, y) { const A = [1.62, 1.95, 2.35, 2.75, 3.1], R = A.map(() => r.in(24, 40)), at = (i, t) => [x + Math.cos(A[i]) * R[i] * t, y + Math.sin(A[i]) * R[i] * t], col = 'rgba(226,220,190,.5)'; A.forEach((a, i) => ink(c, [[x, y], at(i, .5), at(i, 1)], .6, col)); for (const t of [.3, .52, .74, .93]) for (let i = 0; i < 4; i++) if (r() > .12) { const p = at(i, t), q = at(i + 1, t); ink(c, [p, [(p[0] + q[0]) / 2 + (x - p[0]) * .07, (p[1] + q[1]) / 2 - 2 * t], q], .5, col, .8, .8); } }
 const sig = b => [b.id, b.title, b.author, stars(b)].join('~');
@@ -567,9 +560,8 @@ export function mount(el) {
 }
 
 const welcome = (wide, easel) => h('section', { class: 'book-welcome' },
-  h('h2', {}, 'Do you have any of these?'),
-  h('p', { class: 'dim' }, 'Tap one to add it, or add a different one.'),
-  furniture(desk(SUGGESTIONS.map(s => ({ ...s, id: s.title })), wide, false), b => addBook(SUGGESTIONS.find(s => s.title === b.title)), easel));
+  h('p', { class: 'dim' }, 'Add the book you’re reading now, or one you loved.'),
+  furniture(bookcase([], wide), () => {}, easel));
 
 /* ---------- matching titles while she types ---------- */
 const ROW = 48;

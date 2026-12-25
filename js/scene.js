@@ -596,7 +596,7 @@ function lamp(c, r, x, y) {
   c.fillStyle = '#ffdc8c'; blob(c, ring(x + .2, y - 14.4, 2.9, 3.1, 8)); c.fill(); ink(c, [...ring(x + .2, y - 14.4, 3.1, 3.3, 9), [x + 3.3, y - 14.4]], .8, INK, .9, .9); ink(c, [[x + .2, y - 17.6], [x + .3, y - 11.2]], .5); ink(c, [[x - 2.8, y - 14.4], [x + 3.2, y - 14.3]], .5);
 }
 function raven(c, x, y) {
-  // Nevermore. The head is drawn apart, so it can turn.
+  // The head is drawn apart, so it can turn.
   blob(c, [[x - 18, y + 11], [x - 13, y + 4], [x - 7, y - 3], [x - 1, y - 9.5], [x + 4, y - 12], [x + 8.6, y - 10], [x + 8.6, y - 4], [x + 5, y + 1.6], [x - 1, y + 4.4], [x - 8, y + 7.4], [x - 13, y + 10]], .8); c.fillStyle = '#10141a'; c.fill();
   c.fillStyle = '#10141a'; c.beginPath(); for (let i = 0; i < 5; i++) pen(c, [[x - 9, y + 3 + i], [x - 14, y + 7 + i * .8], [x - 19 + i * 1.6, y + 11.5 + i * .6]], 1.3, i, 1, .1); c.fill();
   c.fillStyle = 'rgba(126,160,166,.75)'; c.beginPath(); for (let i = 0; i < 9; i++) pen(c, [[x + 3 - i * 1.6, y - 6 + i], [x - 1 - i * 1.6, y - 2 + i * 1.1], [x - 5 - i, y + 2 + i * .7]], .5, i); for (let i = 0; i < 6; i++) pen(c, [[x + 6 - i * .7, y - 6 + i * 1.3], [x + 5 - i, y - 4 + i * 1.4]], .4, i); c.fill();

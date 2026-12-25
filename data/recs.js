@@ -1,7 +1,6 @@
 // The pile her next book is drawn from. moods: the ids in MOODS below, which she can tap.
 // tags: ids of the moods in data/chart.js, for matching a book to her taste.
-// headsUp names heavy themes in a few words. Books already on her shelf are skipped,
-// so leave out ones she is known to have (Alchemised, Nevermore, the Fleabag scripts).
+// headsUp names heavy themes in a few words. Books already on her shelf are skipped.
 export const MOODS = [
   ['romantic', 'Dark and romantic'],
   ['gothic', 'Gothic'],
