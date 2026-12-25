@@ -170,16 +170,18 @@ export function openRec() {
   let taste = NO_TASTE, learnt = null;
   const last = {}; // the mood named on the card before, so two in a row differ when they can
   // The next book is drawn and its cover painted while she looks at the back, so the card turns without a wait.
-  let ahead = null, soon = 0;
+  let ahead = null, soon = 0, touched = 0; // touched: when she last had a finger on the moods or moved the page
+  const touch = () => { touched = performance.now(); };
   const still = a => !!a && a.mood === mood && a.taste === taste && a.prev === prev && a.seen === String(seenIds()) && !(a.got.rec && has(a.got.rec));
-  function lookAhead() {
+  function lookAhead(wait = up ? 900 : 700) {
     clearTimeout(soon);
     soon = setTimeout(() => {
+      if (performance.now() - touched < 700) return lookAhead(400); // painting now would make her swipe stick
       if (still(ahead) || !lettered()) return;
       if (ahead && ahead.got.rec !== rec) dropCover(ahead.got.rec);
       ahead = { mood, taste, prev, seen: String(seenIds()), got: draw(mood, prev, taste) };
       if (ahead.got.rec) coverArt(ahead.got.rec);
-    }, up ? 900 : 350);
+    }, wait);
   }
   async function learnTaste() {
     const { books, chart } = store.get();
@@ -268,10 +270,14 @@ export function openRec() {
     } }, label));
 
   chips.forEach(chipArt);
+  // Two rows that slide together, so there is half as far to swipe.
+  const half = Math.ceil(chips.length / 2);
+  const rows = h('div', { class: 'note-slide' }, h('div', {}, chips.slice(0, half)), h('div', {}, chips.slice(half)));
+  for (const t of ['pointerdown', 'pointermove', 'touchmove', 'scroll']) rows.addEventListener(t, touch, { passive: true });
   face(false);
   learnTaste();
   const stop = store.subscribe(() => { learnTaste(); if (up) showActs(); });
   sheet({ title: 'Your next book', onClose: () => { stop(); learnt = null; clearTimeout(timer); clearTimeout(soon); forget('recs:cover-'); }, body: [
-    h('fieldset', { class: 'note-moods' }, h('legend', {}, 'What are you in the mood for?'), h('div', {}, chips)),
+    h('fieldset', { class: 'note-moods' }, h('legend', {}, 'What are you in the mood for?'), rows),
     deck, acts] });
 }

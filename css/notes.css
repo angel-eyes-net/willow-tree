@@ -49,8 +49,11 @@
 /* ---- her next book ---- */
 .note-moods{border:0;margin:0 0 14px;padding:0}
 .note-moods legend{padding:0;margin-bottom:6px;color:var(--ink-soft)}
-.note-moods div{display:flex;gap:4px;margin:0 -20px;padding:6px 18px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-.note-moods div::-webkit-scrollbar{display:none}
+.note-slide{margin:0 -20px;padding:6px 18px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none} /* pan-x: a slanted swipe still moves the row, not the page */
+.note-slide::-webkit-scrollbar{display:none}
+.note-slide div{display:flex;gap:4px;width:max-content;padding-right:18px}
+.note-slide div+div{margin-top:4px}
+.note-slide .note-mood{touch-action:pan-x}
 .note-mood{flex:none;border:0 solid transparent;padding:8px 19px 12px;min-height:48px;background-color:transparent;color:var(--ink);font:400 18px/1.2 var(--serif)}
 .note-mood[aria-pressed=true]{font-style:italic}
 .note-mood:focus-visible,.note-front:focus-visible{outline-color:transparent;border-style:solid;border-image:var(--focus-art) 24/12px/4px stretch}
