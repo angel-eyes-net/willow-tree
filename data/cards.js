@@ -42,9 +42,5 @@ const deck = [
   ["full-shelf", "The Full Shelf", "fullshelf", "Treat yourself today. Yes, a book counts.", "Pick one from your shelf that you haven't read yet."],
   ["happy-ending", "The Happy Ending", "boat", "Today is going to be a good day.", "Reread a scene that makes you happy."],
 ];
+// The motif names the scene in js/cardart.js.
 export const CARDS = deck.map(([id, name, motif, text, prompt]) => ({ id, name, motif, text, prompt }));
-
-// The motif names the scene in js/cardart.js. This plain star stands in if that file cannot be had.
-export const MOTIFS = {
-  star: { a: 'M60 8c3 32 18 48 50 52-32 4-47 20-50 52-3-32-18-48-50-52 32-4 47-20 50-52zM60 8v104M10 60h100', b: 'M60 36c2 15 9 22 24 24-15 2-22 9-24 24-2-15-9-22-24-24 15-2 22-9 24-24zM28 28l10 10M92 28L82 38M28 92l10-10M92 92L82 82' },
-};

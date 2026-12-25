@@ -19,14 +19,15 @@ try { const was = JSON.parse(localStorage.getItem(PLACES)); if (was && was.v ===
 
 /** A place for every book, as {id: [place, how many hang there already]}. */
 function settle(books, done) {
-  const slots = plan().slots, load = new Array(slots.length).fill(0), next = {}, out = {}, fresh = [];
+  const { slots, reach } = plan(), room = roomAt(done), next = {}, out = {}, fresh = [];
+  reach(1 + Math.max(0, ...books.map(b => places[b.id] | 0)));
+  const load = new Array(slots.length).fill(0);
   const take = (id, i) => { next[id] = i; out[id] = [i, load[i]++]; };
   for (const b of books) slots[places[b.id]] ? take(b.id, places[b.id]) : fresh.push(b);
-  const room = roomAt(done);
   for (const b of fresh) {
     // Places are listed so that each is far from those before it: the first free one is the airiest.
     let i = load.findIndex((n, k) => !n && k < room);
-    if (i < 0) i = load.indexOf(0);
+    if (i < 0) { reach(Infinity); while (load.length < slots.length) load.push(0); i = load.indexOf(0); }
     if (i < 0) i = load.indexOf(Math.min(...load));
     take(b.id, i);
   }
@@ -183,7 +184,7 @@ export function mount(el) {
   function unfurl() {
     clearTimeout(timer);
     if (next || !kept || !store.get().books.some(b => b.status === 'finished' && !greeted.has(b.id))) { if (kept && !next) greeted = doneIds(); return; }
-    if (!kept.scene.ready || document.querySelector('.shade')) { timer = setTimeout(unfurl, 200); return; }
+    if (!kept.scene.ready || kept.scene.busy || document.querySelector('.shade')) { timer = setTimeout(unfurl, 200); return; }
     timer = setTimeout(() => { greeted = doneIds(); kept.scene.open(); }, 350);
   }
 
@@ -201,14 +202,14 @@ export function mount(el) {
     if (!kept) {
       // the wash first, then the slower work once it is on the screen
       if (first) toss(first);
-      const f = first = sketch(z); art.prepend(f.el); place(f, z);
+      const f = first = sketch({ ...z, done: doneIds().size }); art.prepend(f.el); place(f, z);
       requestAnimationFrame(() => setTimeout(() => {
         if (gone || first !== f) return;
         first = null; kept = { key: z.key, scene: createScene(z, f) }; kept.scene.enter(art); kept.scene.onlost = lost; draw();
       }));
       return;
     }
-    const was = kept.scene, s = createScene(z);
+    const was = kept.scene, s = createScene({ ...z, done: doneIds().size });
     nextKey = z.key; s.enter(art); place(s, z);
     // turned or resized: the old picture stands in, stretched over the new one, until that is dry
     if (was.el.parentNode !== art) { was.enter(art); art.prepend(s.el); }
@@ -223,9 +224,12 @@ export function mount(el) {
   art.addEventListener('click', e => {
     const s = next || kept && kept.scene; if (!s) return;
     const r = art.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    let near = null, far = 30; // a generous fingertip
-    for (const p of s.places) { const d = Math.hypot(p.x - x, p.y - y); if (d < far) { near = p; far = d; } }
-    if (near && far < 15 || !s.find(x, y) && near) openBook(near.id);
+    let near = null, far = 26; // a generous fingertip
+    for (const p of s.places) {
+      // how far the finger is from the leaf itself, stem to tip
+      const u = p.x - x, v = p.y - y, t = Math.max(-1, Math.min(1, -(u * p.dx + v * p.dy) / (p.dx * p.dx + p.dy * p.dy))), d = Math.hypot(u + p.dx * t, v + p.dy * t); if (d < far) { near = p; far = d; }
+    }
+    if (near && far < 9 || !s.find(x, y) && near) openBook(near.id);
   });
 
   drawOn(twig, 'twig', 130, 16, 4, c => { const r = dice(31); sprig(c, r, [[2, 9], [30, 4], [66, 9], [100, 6], [126, 10]], 21, 9.5, { ...greens(r, .55, .95), line: '#cdbf8c' }); });

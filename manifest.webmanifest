@@ -3,7 +3,6 @@
   "short_name": "Willow",
   "description": "A little reading tree.",
   "lang": "en",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

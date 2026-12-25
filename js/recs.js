@@ -92,7 +92,7 @@ function weigh(books, known) {
   const { chart } = store.get();
   const chosen = (chart && Array.isArray(chart.moods) ? chart.moods : []).filter(m => THINGS[m]);
   for (const m of chosen) score[m] = (score[m] || 0) + 0.8;
-  const many = Object.keys(liked).filter(m => liked[m].length > 1 && liked[m].length >= counted * 0.2);
+  const many = Object.keys(liked).filter(m => liked[m].length > 2 && liked[m].length >= counted * 0.2);
   return { score, books: liked, many, chart: chosen };
 }
 async function lookUp(books) {
@@ -130,25 +130,28 @@ function because(rec, taste, last) {
   return lines[0][1];
 }
 
-/** The back of the deck, as a picture. */
-const deckBack = () => picture('recs:deck', 232, 358, (c, w, h_) => {
+/** The back of the deck, as a picture. It is kept, so the sheet opens quickly. Exported to be painted ahead. */
+export const deckBack = () => picture('recs:deck', 232, 358, (c, w, h_) => {
   const e = document.createElement('canvas');
   e.width = c.canvas.width; e.height = c.canvas.height;
   paintCard(e, null);
   c.drawImage(e, 0, 0, w, h_);
   e.width = e.height = 0;
 });
+const coverArt = rec => picture('recs:cover-' + rec.id, 150, 214, (c, w, h_, r) => paintCover(c, w, h_, r, { ...rec, title: curly(rec.title) }));
+const dropCover = rec => { if (rec) forget(`recs:cover-${rec.id}|`); };
+const lettered = () => !document.fonts || (document.fonts.check('20px Fell') && document.fonts.check('italic 20px Fell'));
 /** The book's cover, drawn once its lettering has loaded. */
 function coverOf(rec) {
   const e = h('div', { class: 'note-cover', 'aria-hidden': 'true' });
-  const draw = () => { if (e.isConnected) e.style.backgroundImage = `url(${picture('recs:cover-' + rec.id, 150, 214, (c, w, h_, r) => paintCover(c, w, h_, r, { ...rec, title: curly(rec.title) }))})`; };
+  const draw = () => { if (e.isConnected) e.style.backgroundImage = `url(${coverArt(rec)})`; };
   const fonts = document.fonts;
-  if (fonts && !(fonts.check('20px Fell') && fonts.check('italic 20px Fell'))) Promise.all([fonts.load('20px Fell'), fonts.load('italic 20px Fell')]).then(draw, draw);
+  if (!lettered()) Promise.all([fonts.load('20px Fell'), fonts.load('italic 20px Fell')]).then(draw, draw);
   else queueMicrotask(draw);
   return e;
 }
 
-/** Draws a book she has not been shown, leaning towards her taste. again: the pile had run out and starts over. */
+/** Draws a book she has not been shown, leaning towards her taste. seen: the ones before it. again: the pile had run out and starts over. */
 function draw(mood, not, taste) {
   const pool = RECS.filter(r => (!mood || r.moods.includes(mood)) && !has(r));
   let seen = seenIds().filter(id => RECS.some(r => r.id === id));
@@ -159,14 +162,25 @@ function draw(mood, not, taste) {
     fresh = pool.length > 1 ? pool.filter(r => r !== not) : pool;
   }
   const rec = pickOne(fresh, taste);
-  if (rec) setSeen([...seen, rec.id]);
-  return { rec, again, only: pool.length === 1 && rec === not };
+  return { rec, seen, again, only: pool.length === 1 && rec === not };
 }
 
 export function openRec() {
   let mood = null, rec = null, prev = null, up = false, timer = 0;
   let taste = NO_TASTE, learnt = null;
   const last = {}; // the mood named on the card before, so two in a row differ when they can
+  // The next book is drawn and its cover painted while she looks at the back, so the card turns without a wait.
+  let ahead = null, soon = 0;
+  const still = a => !!a && a.mood === mood && a.taste === taste && a.prev === prev && a.seen === String(seenIds()) && !(a.got.rec && has(a.got.rec));
+  function lookAhead() {
+    clearTimeout(soon);
+    soon = setTimeout(() => {
+      if (still(ahead) || !lettered()) return;
+      if (ahead && ahead.got.rec !== rec) dropCover(ahead.got.rec);
+      ahead = { mood, taste, prev, seen: String(seenIds()), got: draw(mood, prev, taste) };
+      if (ahead.got.rec) coverArt(ahead.got.rec);
+    }, up ? 900 : 350);
+  }
   async function learnTaste() {
     const { books, chart } = store.get();
     if (learnt && learnt.books === books && learnt.chart === chart) return;
@@ -175,6 +189,7 @@ export function openRec() {
     taste = weigh(list, null); // good enough for a quick tap
     const known = list.length ? await lookUp(list) : null;
     if (known && learnt === mine) taste = weigh(list, known);
+    if (learnt === mine) lookAhead();
   }
 
   const front = h('div', { class: 'note-face note-front on-paper', tabindex: '-1' });
@@ -205,12 +220,16 @@ export function openRec() {
   function turnUp() {
     if (up) return;
     clearTimeout(timer);
-    const got = draw(mood, prev, taste);
+    clearTimeout(soon);
+    const got = still(ahead) ? ahead.got : draw(mood, prev, taste), old = prev;
+    if (ahead && ahead.got !== got && ahead.got.rec !== got.rec) dropCover(ahead.got.rec);
+    ahead = null;
     rec = got.rec;
+    if (rec) setSeen([...got.seen, rec.id]);
     const reason = rec ? because(rec, taste, last) : '';
     if (rec) {
       prev = rec;
-      forget('recs:cover-'); // one cover at a time
+      if (old !== rec) dropCover(old);
       front.replaceChildren(coverOf(rec), h('h3', {}, curly(rec.title)), h('p', { class: 'note-by' }, rec.author), h('hr', { class: 'sprig' }),
         h('p', { class: 'note-why' }, curly(rec.why)),
         reason ? h('p', { class: 'note-by', style: 'margin-top:14px;font-style:italic;line-height:1.4;overflow-wrap:break-word' }, curly(reason)) : '',
@@ -222,6 +241,7 @@ export function openRec() {
     }
     face(true);
     front.focus({ preventScroll: true });
+    lookAhead();
   }
   function face(value) {
     up = value;
@@ -244,13 +264,14 @@ export function openRec() {
       mood = id;
       chips.forEach(c => { c.setAttribute('aria-pressed', String(c === e.currentTarget)); chipArt(c); });
       if (up) next(); // already looking at a card: swap it for one that fits
+      else lookAhead();
     } }, label));
 
   chips.forEach(chipArt);
   face(false);
   learnTaste();
   const stop = store.subscribe(() => { learnTaste(); if (up) showActs(); });
-  sheet({ title: 'Your next book', onClose: () => { stop(); learnt = null; clearTimeout(timer); forget('recs:'); }, body: [
+  sheet({ title: 'Your next book', onClose: () => { stop(); learnt = null; clearTimeout(timer); clearTimeout(soon); forget('recs:cover-'); }, body: [
     h('fieldset', { class: 'note-moods' }, h('legend', {}, 'What are you in the mood for?'), h('div', {}, chips)),
     deck, acts] });
 }

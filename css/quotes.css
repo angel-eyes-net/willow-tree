@@ -74,5 +74,7 @@
 .quote-wrong{color:var(--bad);font-size:16px;margin:-6px 0 12px}
 .quote-wrong:empty{display:none}
 .quote-field{line-height:1.5}
+.quote-save{padding-top:8px}
+.quote-save .btn{width:auto;min-height:50px}
 .quote-copybox{-webkit-user-select:text;user-select:text}
 @media(max-width:350px){.quote-plate{padding-left:56px;padding-right:42px}.quote-plate-1,.quote-plate-2{padding-left:54px;padding-right:48px}.quote-plate .quote-text{font-size:20px}.quote-plate.quote-short .quote-text{font-size:26px}}

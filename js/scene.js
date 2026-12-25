@@ -2,70 +2,16 @@
 // Drawing happens in a space 390 wide where y runs down to about 784, just above the tab bar.
 // Every part is painted once on its own canvas, then moved only by cheap transforms.
 // `createScene` at the foot of this file puts the parts together; js/tree.js uses it.
-const TAU = Math.PI * 2, { sin, cos, abs, min, max, hypot, atan2, floor, exp, PI } = Math;
+import { dice, makeNoise, N, NG, hex, mix, ramp, hillA, hillB, pigment, moonDots, MOON, HORIZON } from './pigment.js';
+export { dice };
+const TAU = Math.PI * 2, { sin, cos, abs, min, max, atan2, floor, exp, PI } = Math;
+const hypot = (a, b) => Math.sqrt(a * a + b * b);   // many times quicker than Math.hypot, and used everywhere
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
-const MOON = { x: 291, y: 192, r: 53 }, HORIZON = 523, INK = '#17110d';
+const INK = '#17110d';
 
-export function dice(seed) {
-  const r = () => {
-    seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-  r.in = (a, b) => a + (b - a) * r();
-  r.pm = a => (r() - r()) * a;               // clustered about zero
-  r.pick = a => a[floor(r() * a.length)];
-  return r;
-}
-
-/* ---------- pigment noise ---------- */
-const NS = 256;
-let NF = null, NG = null;
-function makeNoise() {
-  if (NF) return;
-  const r = dice(77);
-  NF = new Float32Array(NS * NS); NG = new Float32Array(NS * NS);
-  let amp = 1, tot = 0;
-  for (let p = 4; p <= 128; p *= 2) {
-    const L = new Float32Array(p * p).map(() => r()), c = NS / p;
-    for (let y = 0; y < NS; y++) {
-      const gy = y / c, y0 = floor(gy), fy = gy - y0, sy = fy * fy * (3 - 2 * fy), a = y0 * p, b = (y0 + 1) % p * p;
-      for (let x = 0; x < NS; x++) {
-        const gx = x / c, x0 = floor(gx), fx = gx - x0, sx = fx * fx * (3 - 2 * fx), x1 = (x0 + 1) % p;
-        const t = L[a + x0] + (L[a + x1] - L[a + x0]) * sx, u = L[b + x0] + (L[b + x1] - L[b + x0]) * sx;
-        NF[y * NS + x] += (t + (u - t) * sy) * amp;
-      }
-    }
-    tot += amp; amp *= .55;
-  }
-  for (let i = 0; i < NF.length; i++) { NF[i] = clamp((NF[i] / tot - .5) * 1.9 + .5); NG[i] = r(); }
-}
-/** Smooth cloudy noise, 0..1, repeating every 256. */
-function N(x, y) {
-  x += 25600; y += 25600;
-  const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi;
-  const x0 = xi & 255, x1 = (xi + 1) & 255, y0 = (yi & 255) << 8, y1 = ((yi + 1) & 255) << 8;
-  const a = NF[y0 + x0], b = NF[y0 + x1], c = NF[y1 + x0], d = NF[y1 + x1];
-  return a + (b - a) * fx + (c - a + (a - b - c + d) * fx) * fy;
-}
-const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-/** A colour ramp looked up by 0..1. */
-function ramp(...stops) {
-  const n = 255, out = [], s = stops.map(([t, c]) => [t, hex(c)]);
-  for (let i = 0; i <= n; i++) {
-    const t = i / n; let k = 1;
-    while (k < s.length - 1 && s[k][0] < t) k++;
-    out.push(mix(s[k - 1][1], s[k][1], clamp((t - s[k - 1][0]) / (s[k][0] - s[k - 1][0]))));
-  }
-  return t => out[clamp(t) * n | 0];
-}
-const SKY = ramp([0, '#142c33'], [.18, '#1c3c43'], [.42, '#33605f'], [.62, '#648a7c'], [.76, '#a9a988'], [.87, '#d9ae8c'], [.95, '#d99a86'], [1, '#c98c80']);
-const LAKE = ramp([0, '#d8a58c'], [.1, '#bb9885'], [.24, '#839a8e'], [.42, '#4f7f7a'], [.62, '#34696b'], [.85, '#275660'], [1, '#1f4954']);
 const BARK = ramp([0, '#121a1b'], [.2, '#262724'], [.4, '#46402f'], [.6, '#7a6b49'], [.8, '#c0a672'], [1, '#f6e4b4']);
 const LEAF = ramp([0, '#14302f'], [.2, '#214740'], [.4, '#3b6650'], [.58, '#648a5a'], [.76, '#9bb070'], [.9, '#cdd396'], [1, '#f2ecbd']);
 
@@ -291,8 +237,11 @@ function paintLock(c, L, st = 2, back = 0, need = null) {
   }
 }
 
+const ROSES = [['#cf5866', '#f79d96', '#ffe0d2'], ['#cf5866', '#f79d96', '#ffe0d2'], ['#bd4767', '#ef8b9d', '#ffdcd6'], ['#d4634f', '#fbac92', '#ffe9d0']];
+const GOLDS = [['#a9983f', '#f0dc8c', '#fffae0'], ['#a9983f', '#f0dc8c', '#fffae0'], ['#b7843a', '#f3cd80', '#fff1d2'], ['#98983f', '#e6e08c', '#fbfbdc']];
 /** A leaf for a finished book: a gilded one, or rose when she gave it five stars. */
 function bookLeaf(c, r, x, y, s, a, rose, halo = 1) {
+  const C = (rose ? ROSES : GOLDS)[r() * 4 | 0];                      // no two pots of paint are quite the same
   c.save(); c.translate(x, y);
   const g = c.createRadialGradient(0, 0, 0, 0, 0, s * 1.05), h = rose ? '255,176,160' : '255,236,160';
   g.addColorStop(0, `rgba(${h},${.62 * halo})`); g.addColorStop(.45, `rgba(${h},${.24 * halo})`); g.addColorStop(1, `rgba(${h},0)`);
@@ -302,7 +251,6 @@ function bookLeaf(c, r, x, y, s, a, rose, halo = 1) {
   const top = spline([[0, 0], [s * .18, -w * .75 + curl * .1], [s * .44, -w * r.in(1, 1.2) + curl * .5], [s * .76, -w * .55 + curl], tip], 1.2);
   const bot = spline([[0, 0], [s * .2, w * .7 + curl * .1], [s * .42, w * r.in(.9, 1.15) + curl * .5], [s * .72, w * .62 + curl], tip], 1.2);
   const mid = spline([[-s * .22, -s * .05], [0, 0], [s * .4, curl * .45], [s * .75, curl * .98], tip], 1.5);
-  const C = rose ? ['#cf5866', '#f79d96', '#ffe0d2'] : ['#a9983f', '#f0dc8c', '#fffae0'];
   const shape = () => { c.beginPath(); top.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); for (let i = bot.length - 1; i > 0; i--) c.lineTo(bot[i][0], bot[i][1]); c.closePath(); };
   shape(); c.fillStyle = C[1]; c.fill();
   c.save(); shape(); c.clip();
@@ -340,75 +288,29 @@ function catkin(c, r, x, y, s, a = 0, halo = 1) {
 }
 
 /* ---------- sky, far shore and water, one speck of pigment at a time ---------- */
-const hillA = x => 487 + (N(x * .55 + 20, 30) - .5) * 62 + sin(x * .013 + 1) * 9;
-const hillB = x => 508 + (N(x * 1.1 + 140, 90) - .5) * 34 - exp(-(((x - 352) / 48) ** 2)) * 13;
-const BLOOMS = [[52, 176, 46], [338, 74, 38], [150, 112, 30], [22, 330, 36], [372, 318, 30], [232, 92, 22], [70, 742, 34], [318, 760, 40], [210, 700, 28]];
-function* pigment(x0, y0, w, h, q) {
-  const cv = document.createElement('canvas'), W = Math.ceil(w * q), H = Math.ceil(h * q); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d'), im = c.createImageData(W, H), D = im.data;
-  const HA = [], HB = []; for (let i = 0; i < W; i++) { const x = x0 + i / q; HA.push(hillA(x) + (N(x * 9, 4) - .5) * 5); HB.push(hillB(x) + (N(x * 13, 40) - .5) * 7); }
-  let k = 0;
-  for (let j = 0; j < H; j++) {
-    if (j % 12 == 11) yield;
-    const y = y0 + j / q, bl = BLOOMS.filter(b => abs(b[1] - y) < b[2] * 1.7);
-    for (let i = 0; i < W; i++) {
-      const x = x0 + i / q, n1 = N(x * .62 + 11, y * .62), n2 = N(x * .7 + 150, y * .7 + 90), gr = NG[((j * 7 & 255) << 8) + ((i + j * 3) & 255)] - .5;
-      let R, G, B, m = 1;
-      if (y < HORIZON) {
-        const wy = y + (n1 - .5) * 74, C = SKY((wy + 6) / (HORIZON + 2)); R = C[0]; G = C[1]; B = C[2];
-        // light round the moon, laid in uneven rings
-        const dx = x - MOON.x, dy = y - MOON.y, d = Math.sqrt(dx * dx + dy * dy) * (1 + (n2 - .5) * .38);
-        if (d < 230) {
-          let g = exp(-d / 58) * .8; const s1 = 88 - d, s2 = 134 - d, s3 = 186 - d;
-          if (s1 > 0) g += .09 + exp(-s1 / 3) * .05; if (s2 > 0) g += .07 + exp(-s2 / 2.4) * .05; if (s3 > 0) g += .045 + exp(-s3 / 3) * .035;
-          R += (246 - R) * g; G += (226 - G) * g; B += (178 - B) * g;
-        }
-        // drifting cloud washes with hard dried edges
-        const c1 = N(x * .5 + n1 * 34 + y * .3, y * 1.15 + x * .09 + 70) * .8 + N(x * 1.3 + 9, y * 1.7 + n2 * 20) * .2 + (y > 300 ? .07 : -.045), c2 = N(x * .45 + 90 + n2 * 34 - y * .2, y * 1.4 - x * .07 + 20) * .8 + N(x * 1.5 + 60, y * 1.9 + n1 * 20) * .2 + (y - 330) / 1300;
-        const e1 = c1 - .585, e2 = c2 - .57;
-        if (e1 > 0) { const a = .13 + exp(-e1 * 150) * .1; R += (222 - R) * a; G += (186 - G) * a; B += (156 - B) * a; }
-        if (e2 > 0) { const a = .13 + exp(-e2 * 140) * .12; R += (18 - R) * a; G += (44 - G) * a; B += (52 - B) * a; }
-        // two ranges of far hills, wet at the foot
-        const a = y - HA[i], b = y - HB[i];
-        if (a > 0) { const f = clamp(.82 - a / 62) + exp(-a / 1.1) * .2 + (n2 - .5) * .22; R += (70 - R) * f; G += (99 - G) * f; B += (96 - B) * f; }
-        if (b > 0) { const f = clamp(.95 - b / 74) + (N(x * 3, y * 3) - .5) * .35; R += (33 - R) * f; G += (62 - G) * f; B += (60 - B) * f; }
-      } else {
-        const v = (y - HORIZON) / 262, sc = 3.2 / (1 + v * 3.4);           // ripples open towards us
-        const rp = N(x * .5 * sc + 40, y * 3.4 * sc), wy = v + (n1 - .5) * .16 + (rp - .5) * .17, C = LAKE(wy); R = C[0]; G = C[1]; B = C[2];
-        const e = rp - .6; if (e > 0 && v < .9) { const a = (.12 + exp(-e * 60) * .1) * (1 - v * .6); R += (190 - R) * a; G += (196 - G) * a; B += (164 - B) * a; }
-        const e2 = .4 - rp; if (e2 > 0) { const a = .22 + exp(-e2 * 90) * .1; R += (14 - R) * a; G += (38 - G) * a; B += (44 - B) * a; }
-        const sh = y - HORIZON; if (sh < 26) { const f = (1 - sh / 26) * (.5 + (rp - .5) * 1.5) * clamp(1.1 - (HB[i] - 492) / 44); if (f > 0) { R += (36 - R) * f; G += (64 - G) * f; B += (62 - B) * f; } }
-      }
-      for (const b of bl) {                                                  // back-runs, where the page stayed wet
-        const dx = x - b[0], dy = y - b[1], d = Math.sqrt(dx * dx * .6 + dy * dy * 1.5) - b[2] * (n2 * 1.5 + (N(x * 1.9 + 33, y * 1.9) - .5) * 1.1 + (N(x * 6, y * 6) - .5) * .3);
-        if (d < 0) { const a = .05 + exp(d / 2.4) * .13; R += (150 - R) * a; G += (184 - G) * a; B += (168 - B) * a; } else if (d < 5) m -= exp(-d / 1.6) * .13;
-      }
-      const ed = min(x - x0, x0 + w - x) + (n1 - .5) * 34; if (ed < 26) m -= (26 - max(0, ed)) / 26 * .2;
-      const lum = (R + G + B) / 765, pool = (N(x * 2.6 + 9, y * 2.6) - .5) * .14 + (n2 - .5) * .12;
-      m += pool + gr * (.03 + .07 * (1 - lum)) + (N(x * 11, y * 11) - .5) * .1;
-      D[k++] = R * m; D[k++] = G * m; D[k++] = B * m; D[k++] = 255;
-    }
-  }
-  c.putImageData(im, 0, 0); return cv;
+/** Dots to a canvas. */
+function dots(W, H, D) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.putImageData(new ImageData(D, W, H), 0, 0); return [cv, c]; }
+// The helper mixes sky, moon and water beside the page. Without one, or if it dawdles, each part mixes its own.
+let helper = null, asked = 0; const waiting = new Map();
+function hire() {
+  if (helper || typeof Worker === 'undefined') return;
+  const alone = () => { helper = null; for (const f of [...waiting.values()]) f(null); };
+  try { helper = new Worker(new URL('./pigment.js', import.meta.url), { type: 'module' }); helper.onmessage = e => { const f = waiting.get(e.data.id); if (f) f(e.data.dots); }; helper.onerror = e => { e.preventDefault && e.preventDefault(); alone(); }; } catch (e) { helper = null; }
 }
-function* moonDisc(q) {
-  const R = MOON.r, S = R * 2 + 6, W = Math.ceil(S * q), cv = document.createElement('canvas'); cv.width = cv.height = W;
-  const c = cv.getContext('2d'), im = c.createImageData(W, W), D = im.data;
-  // roughly where the real seas are: x, y, rx, ry, depth
-  const SEA = [[-.42, -.12, .3, .42, .9], [-.22, -.48, .3, .22, 1], [.2, -.34, .2, .18, 1], [.38, -.06, .24, .19, .95], [.62, -.22, .09, .1, 1], [.6, .16, .15, .2, .8], [-.3, .38, .2, .14, .7], [-.56, .3, .1, .1, .6], [.36, .3, .1, .12, .55]];
-  let k = 0;
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++, k += 4) {
-    if (!i && j % 24 == 23) yield;
-    const x = (i / q - S / 2) / R, y = (j / q - S / 2) / R, a = atan2(y, x), rr = Math.sqrt(x * x + y * y), lim = .985 + (N(a * 24 + 100, 60) - .5) * .035;
-    if (rr > lim + .01) continue;
-    const wx = x + (N(i / q * 3.4, j / q * 3.4) - .5) * .42, wy = y + (N(i / q * 3.4 + 70, j / q * 3.4 + 30) - .5) * .42;
-    let s = 0, ed = 0; for (const m of SEA) { const d = 1 - Math.sqrt(((wx - m[0]) / m[2]) ** 2 + ((wy - m[1]) / m[3]) ** 2); if (d > -.12) { s = max(s, smooth(-.12, .5, d) * m[4]); if (d > 0) ed = max(ed, exp(-d * 11)); } }
-    const g = N(i / q * 6 + 30, j / q * 6), limb = smooth(.55, 1, rr + (-x * .5 + y * .45) * .32), pit = NG[((j >> 1 & 255) << 8) + (i >> 1 & 255)];
-    let C = mix([255, 250, 226], [232, 198, 138], limb * .62 + (g - .5) * .2); C = mix(C, [146, 140, 108], s * (.42 + (N(i / q * 5 + 9, j / q * 5 + 50) - .5) * .5) + ed * .07);
-    const z = 1.02 - (pit < .012 ? .05 : 0) - (1 - N(i / q * 9, j / q * 9)) * .06 - exp((rr - lim) * 42) * .2;
-    D[k] = C[0] * z; D[k + 1] = C[1] * z; D[k + 2] = C[2] * z; D[k + 3] = 255 * smooth(lim + .01, lim - .008, rr);
-  }
-  c.putImageData(im, 0, 0);
+const dismiss = () => { if (helper && !waiting.size) { helper.terminate(); helper = null; } };
+/** Asks the helper for dots. The answer has `done` true once settled, and `dots`, or null if they must be mixed here. */
+function ask(what, ...args) {
+  const id = ++asked, job = { done: false, dots: null };
+  job.wait = new Promise(ok => {
+    const settle = d => { if (job.done) return; job.done = true; job.dots = d; waiting.delete(id); clearTimeout(t); ok(); }, t = setTimeout(settle, 1600, null);
+    waiting.set(id, settle); hire();
+    try { helper ? helper.postMessage({ id, what, args }) : settle(null); } catch (e) { settle(null); }
+  });
+  return job;
+}
+hire(); // so it is ready by the time there is a page to paint on
+function* moonDisc(q, ready) {
+  const { W, D, S } = ready || (yield* moonDots(q)), [cv, c] = dots(W, W, D);
   c.scale(q, q); c.translate(S / 2, S / 2);
   const r = dice(5); c.fillStyle = 'rgba(96,74,48,.5)'; c.beginPath();
   for (let i = 0; i < 74; i++) {                                              // engraved shading that turns with the form
@@ -669,6 +571,10 @@ const FORK = [
   [[198, 382], [228, 336], [262, 312], [296, 300], [324, 292], [344, 318]],
   [[206, 392], [240, 362], [276, 350], [312, 360], [336, 362], [352, 392]],
 ];
+const grownTrees = new Map();
+/** The limbs of the tree at this girth. They are always the same, so each is worked out once. */
+function limbs(girth) { if (!grownTrees.has(girth)) grownTrees.set(girth, buildTree(R(4), girth)); return grownTrees.get(girth); }
+const GIRTH = [.74, .83, .93, 1, 1.04];
 function buildTree(r, girth = 1) {
   const slim = lerp(girth, 1, .25), cx = t => 180 - 17 * sin(PI * clamp(t) ** .8) + 5 * sin(t * 7), wd = t => slim * (t < .3 ? lerp(38, 23, smooth(0, .3, t)) : lerp(23, 29, smooth(.6, 1, t))) - 2 * sin(t * 9);
   const S = [], n = 15;
@@ -714,7 +620,7 @@ let PLAN = null;
 export function plan() {
   if (PLAN) return PLAN;
   makeNoise();
-  const tree = buildTree(R(4)), tips = tree.tips, rl = R(5), rx = R(11), rk = R(12), back = [], front = [], crown = [];
+  const tips = limbs(1).tips, rl = R(5), rx = R(11), rk = R(12), back = [], front = [], crown = [];
   for (const [x, y, d] of tips) {
     if (y > 420) continue;
     if (rl() < .62) back.push(lock(rl, x + rl.pm(12), y + rl.pm(8), rl() < .8 ? d : -d, { n: 3 + floor(rl() * 3) }));
@@ -734,24 +640,31 @@ export function plan() {
   // Places for books: spread out as widely as they can be, and among young fronds first.
   const slots = [], r = R(8);
   const free = p => !(p[0] < 24 || p[0] > 366 || p[1] < 206 || p[1] > 606 || hypot(p[0] - OWL[0], p[1] - OWL[1]) < 36 || hypot(p[0] - DOOR[0], p[1] - 596) < 42 || hypot(p[0] - 264, p[1] - 296) < 20 || (p[0] > 232 && p[0] < 304 && p[1] > 550) || (p[0] > 292 && p[1] > 590) || (p[0] < 170 && p[1] < 222) || (p[0] > 256 && p[1] < 232));
-  ROOM.forEach((room, st) => {
-    const cand = [];
-    for (const l of F) for (const f of grown(l, st)) for (let k = 0; k < 4; k++) {
-      const j = floor((f.P.length - 2) * r.in(.16, 1)), p = f.P[j], t = r(); if (!p || !free(p)) continue;
-      let d = 1e9; for (const s of slots) d = min(d, hypot(s.x - p[0], (s.y - p[1]) * .85)); cand.push({ x: p[0], y: p[1], f: f.id, j, g: l.g, t, d });
+  // Worked out stage by stage and only as far as they are asked for; the order never changes.
+  let st = 0;
+  const reach = count => {
+    for (; st < ROOM.length && slots.length < count; st++) {
+      const cand = [], room = ROOM[st];
+      for (const l of F) for (const f of grown(l, st)) for (let k = 0; k < 4; k++) {
+        const j = floor((f.P.length - 2) * r.in(.16, 1)), p = f.P[j], t = r(); if (!p || !free(p)) continue;
+        let d = 1e9; for (const s of slots) d = min(d, hypot(s.x - p[0], (s.y - p[1]) * .85)); cand.push({ x: p[0], y: p[1], f: f.id, j, g: l.g, t, d });
+      }
+      if (!slots.length && cand.length) cand.reduce((a, c) => hypot(c.x - 96, c.y - 318) < hypot(a.x - 96, a.y - 318) ? c : a).d = 1e10;
+      while (slots.length < room) {
+        let best = null, bv = -1; for (const c of cand) { const v = min(c.d, 78) * (.35 + c.t * .65) + (c.d > 1e9 ? 1e3 : 0); if (v > bv) { bv = v; best = c; } }
+        if (!best || best.d < 9) break;
+        slots.push(best); best.d = 0; for (const c of cand) c.d = min(c.d, hypot(c.x - best.x, (c.y - best.y) * .85));
+      }
     }
-    if (!slots.length && cand.length) cand.reduce((a, c) => hypot(c.x - 96, c.y - 318) < hypot(a.x - 96, a.y - 318) ? c : a).d = 1e10;
-    while (slots.length < room) {
-      let best = null, bv = -1; for (const c of cand) { const v = min(c.d, 78) * (.35 + c.t * .65) + (c.d > 1e9 ? 1e3 : 0); if (v > bv) { bv = v; best = c; } }
-      if (!best || best.d < 9) break;
-      slots.push(best); best.d = 0; for (const c of cand) c.d = min(c.d, hypot(c.x - best.x, (c.y - best.y) * .85));
-    }
-  });
+    return slots.length;
+  };
   const base = Array.from({ length: STRIPS }, (_, g) => { const B = boxOf(F.filter(l => l.g === g), 4); return [B[0] + B[2] / 2, B[1]]; });
-  return PLAN = { back: alive(back), front: F, crown: alive(crown), slots, base };
+  // a last lock over a gap in the right of the curtain, with no places for books
+  const over = lock(R(14), 279, 336, 1, { n: 6, end: 478 }); over.F.push(...lock(R(24), 262, 334, 1, { n: 4, end: 462 }).F); const side = F.reduce((a, l) => abs(l.x - 279) + abs(l.y - 336) < abs(a.x - 279) + abs(a.y - 336) ? l : a); over.g = side.g; over.F.forEach((f, i) => { f.id = id++; f.rank = .58 + i * .04; });
+  return PLAN = { back: alive(back), front: [...F, over], crown: alive(crown), slots, base, reach };
 }
 /** Places a tree with this many finished books can offer. */
-export const roomAt = done => min(ROOM[stageFor(done)], plan().slots.length);
+export const roomAt = done => { const room = ROOM[stageFor(done)]; return min(room, plan().reach(room)); };
 function boxOf(Ls, st, need) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
   for (const l of Ls) for (const f of grown(l, st, need)) for (const p of f.P) { a = min(a, p[0]); c = max(c, p[0]); b = min(b, p[1]); d = max(d, p[1]); }
@@ -773,24 +686,35 @@ function layOut({ w: cw, h: ch, over = 0, head = 0 }) {
   const crop = B => { const a = max(B[0], L), b = max(B[1], top); return [a, b, min(B[0] + B[2], Rr) - a, min(B[1] + B[3], end) - b]; };
   return { s, foot, top, ox, end, L, Rr, q, sheetOf, crop, toPx: (x, y) => [(x + ox) * s, (y - top) * s] };
 }
-/** The underpainting: a loose wash of the whole picture, quick enough to be there at once. */
+/** The underpainting: a loose wash of this very tree, quick enough to be there at once. `size.done` is the number of
+ *  finished books. The pictures an iPhone shows while the app starts are made from this one: see tests/launch-images.cjs. */
 export function sketch(size) {
   makeNoise();
-  const lay = layOut(size), { L, Rr, top, end, sheetOf, crop } = lay, { w: cw, h: ch, over = 0 } = size;
+  const lay = layOut(size), { L, Rr, top, end, q, sheetOf, crop } = lay, { w: cw, h: ch, over = 0, done = 0 } = size, st = stageFor(done);
+  // the slow mixing is sent out first, so it goes on while this is drawn
+  { const h = HORIZON + 2 - top, h2 = end - HORIZON, w = Rr - L, sq = min(q, 1.45, Math.sqrt(4.4e5 / (w * h))), wq = min(q, 1.45, Math.sqrt(3.2e5 / (w * h2)));
+    lay.jobs = { sq, wq, sky: ask('part', L, top, w, h, sq), moon: ask('moon', min(q, 3)), water: ask('part', L, HORIZON, w, h2, wq) }; }
   const root = document.createElement('div'); root.setAttribute('aria-hidden', 'true');
   root.style.cssText = `position:absolute;left:0;top:0;width:${cw}px;height:${ch + over}px;overflow:hidden;background:#1d3f46;contain:strict;pointer-events:none;transform-origin:0 0`;
-  { const bq = min(.3, Math.sqrt(26000 / ((Rr - L) * (end - top)))), go = g => { let v; while (!(v = g.next()).done); return v.value; }, P = go(pigment(L, top, Rr - L, end - top, bq)), c = P.getContext('2d');
-    c.setTransform(bq, 0, 0, bq, -L * bq, -top * bq); c.fillStyle = '#f3e3b8'; c.beginPath(); c.arc(MOON.x, MOON.y, MOON.r - 2, 0, TAU); c.fill(); P.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; root.append(P); lay.under = P;
-    const G = sheetOf(crop([0, 130, 390, 530]), .34), r = dice(3); wash(G, [[34, 620], [120, 606], [190, 598], [270, 604], [360, 620], [250, 640], [130, 642]], [34, 58, 46], .8, 2, 3, r);
-    wash(G, [[134, 616], [152, 590], [148, 530], [136, 470], [152, 400], [116, 320], [168, 372], [180, 240], [190, 370], [270, 320], [198, 392], [184, 440], [184, 530], [200, 590], [236, 612], [190, 604]], [52, 44, 34], .9, 2, 2, r);
-    for (let i = 0; i < 70; i++) { const x = r.in(40, 350), y0 = 204 + abs(x - 185) ** 1.5 / 24 + r.pm(24), y1 = min(fallAt(x), y0 + r.in(60, 220)); ink(G, [[x, y0], [x + r.pm(8), lerp(y0, y1, .5)], [x + r.pm(10), y1]], r.in(9, 26), rgb(LEAF(r.in(.2, .5)), .4), .02, .02); }
-    lay.ghost = G.canvas; root.append(G.canvas); }
-
+  const bq = min(.3, Math.sqrt(26000 / ((Rr - L) * (end - top)))), g = pigment(L, top, Rr - L, end - top, bq); let v; while (!(v = g.next()).done);
+  const [P, c] = dots(v.value.W, v.value.H, v.value.D);
+  c.setTransform(bq, 0, 0, bq, -L * bq, -top * bq); { const m = c.createRadialGradient(MOON.x + 12, MOON.y - 12, 8, MOON.x, MOON.y, MOON.r); m.addColorStop(0, '#fbf3d8'); m.addColorStop(.7, '#f3e3ba'); m.addColorStop(1, '#dcc592'); c.fillStyle = m; } c.beginPath(); c.arc(MOON.x, MOON.y, MOON.r - 1, 0, TAU); c.fill();
+  P.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; root.append(P); lay.under = P;
+  // the island, the limbs and every hanging frond, just where the pen will find them
+  const G = sheetOf(crop([0, 130, 390, 530]), .34), r = dice(3), { back, front, crown } = plan(), tree = limbs(GIRTH[st]);
+  wash(G, [[28, 622], [92, 608], [176, 599], [268, 604], [366, 621], [290, 638], [214, 643], [128, 644], [58, 634]], [36, 62, 47], .95, 2, 2, r);
+  const trail = (P, step) => { G.beginPath(); for (let i = 0; i < P.length; i += step) i ? G.lineTo(P[i][0], P[i][1]) : G.moveTo(P[i][0], P[i][1]); G.stroke(); };
+  G.lineCap = 'butt'; G.strokeStyle = 'rgba(16,40,40,.3)'; G.lineWidth = 5; for (const l of back) for (const f of grown(l, st)) trail(f.P, 6);
+  G.lineCap = 'round'; G.fillStyle = 'rgb(58,50,38)'; G.beginPath(); for (const [x, y] of [[150, 602], [146, 540], [146, 470], [148, 392], [204, 392], [188, 470], [188, 540], [208, 602]]) G.lineTo(174 + (x - 174) * GIRTH[st], y); G.fill();
+  tree.S.forEach((b, k) => { const S = b.S; for (let i = 0; i < S.length - 1; i += 5) { const p = S[i], e = S[min(S.length - 1, i + 5)], m = clamp((p[0] - 130) / 110); G.strokeStyle = rgb(mix([46, 42, 34], [128, 108, 76], m * .55 + (k % 3) * .12)); G.lineWidth = max(1.6, p[2] + e[2]); G.beginPath(); G.moveTo(p[0], p[1]); G.lineTo(e[0], e[1]); G.stroke(); } });
+  G.strokeStyle = 'rgba(40,36,28,.85)'; G.lineWidth = 2; for (const T of tree.T) trail(T, 4);
+  G.lineCap = 'butt'; for (const l of [...crown, ...front]) for (const f of grown(l, st)) { G.strokeStyle = rgb(LEAF(.3 + l.tone * .5 + r() * .26), .34); G.lineWidth = r.in(4, 9); trail(f.P, 6); }
+  lay.ghost = G.canvas; root.append(G.canvas);
   return { ...lay, el: root };
 }
 /** A finished picture that can be put on the page, taken off and put back at once. It grows out of its sketch. */
 export function createScene(page, base0 = sketch(page)) {
-  const t0 = performance.now(), marks = { hand: 0 }, { back, front, crown, slots, base } = plan(), { s, foot, top, ox, end, L, Rr, q, sheetOf, crop, toPx, el: root, under } = base0;
+  const t0 = performance.now(), marks = { hand: 0 }, { back, front, crown, slots, base } = plan(), { s, foot, top, ox, end, L, Rr, q, sheetOf, crop, toPx, el: root, under, jobs } = base0;
   const anims = [], timers = new Set(); let dead = false, on = false, calm = false, busy = false, first = true, stage = 0, items = [], size = 30, need = new Map(), needKey = {}, snailAt = [272, 578], blinkT = 0;
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); if (!dead) f(); }, ms); timers.add(t); return t; };
 
@@ -805,17 +729,17 @@ export function createScene(page, base0 = sketch(page)) {
   const always = () => 'x';
 
   part('sky', always, function* () {
-    const h = HORIZON + 2 - top, c = sheetOf([L, top, Rr - L, h]), bq = min(q, 1.45, Math.sqrt(4.4e5 / ((Rr - L) * h)));
-    const P = yield* pigment(L, top, Rr - L, h, bq); c.imageSmoothingQuality = 'high'; c.drawImage(P, L, top, P.width / bq, P.height / bq); P.width = 0; yield;
+    const h = HORIZON + 2 - top, c = sheetOf([L, top, Rr - L, h]), bq = jobs.sq, d = jobs.sky.dots || (yield* pigment(L, top, Rr - L, h, bq)), [P] = dots(d.W, d.H, d.D);
+    jobs.sky.dots = null; c.imageSmoothingQuality = 'high'; c.drawImage(P, L, top, P.width / bq, P.height / bq); P.width = 0; yield;
     stars(c, R(1), L, Rr, top); yield;
-    const [m, ms] = yield* moonDisc(min(q, 3)); c.drawImage(m, MOON.x - ms / 2, MOON.y - ms / 2, ms, ms); m.width = 0;
+    const [m, ms] = yield* moonDisc(min(q, 3), jobs.moon.dots); jobs.moon.dots = null; c.drawImage(m, MOON.x - ms / 2, MOON.y - ms / 2, ms, ms); m.width = 0;
     // a rag of cloud across its foot
     { const r = R(2); for (let i = 0; i < 9; i++) { const y = 219 + i * 3.4 + r.pm(3), x = 226 + r.in(0, 60) + i * 3, l = r.in(34, 92); ink(c, [[x, y], [x + l * .3, y - r.in(0, 3)], [x + l * .7, y + r.pm(2)], [x + l, y - 1]], r.in(2, 6), i % 3 ? 'rgba(70,104,98,.34)' : 'rgba(224,196,158,.3)', .05, .05); } }
     yield; ruin(c, R(13), 252); farShore(c, R(3), L, Rr); moth(c, 358, 262, .62, .5); yield; grain(c, 1); yield;
     c.save(); c.globalCompositeOperation = 'screen'; const g = c.createRadialGradient(MOON.x + 6, MOON.y - 8, 10, MOON.x, MOON.y, 128); g.addColorStop(0, 'rgba(255,240,196,.34)'); g.addColorStop(.4, 'rgba(255,232,180,.24)'); g.addColorStop(.52, 'rgba(236,214,160,.13)'); g.addColorStop(1, 'rgba(200,196,150,0)'); c.fillStyle = g; c.fillRect(MOON.x - 128, MOON.y - 128, 256, 256); c.restore();
     return c;
-  });
-  const water = part('water', () => stage + JSON.stringify(needKey), paintWater, { last: 1 });
+  }, { jobs: [jobs.sky, jobs.moon] });
+  const water = part('water', () => stage + JSON.stringify(needKey), paintWater, { last: 1, jobs: [jobs.water] });
   for (let k = 0; k < 2; k++) {
     const p = part('glint' + k, always, function* () { const g = sheetOf([250, 530, 110, 66]), r = R(60 + k); for (let i = 0; i < 26; i++) { const v = r(), y = 533 + v * 58, x = MOON.x + 14 + r.pm(5 + v * 18), l = r.in(2, 8); ink(g, [[x - l, y], [x, y + r.pm(.6)], [x + l, y]], r.in(.5, 1.3), 'rgba(255,246,214,.9)', .1, .1); } return g; }, { last: 1 });
     p.div.style.opacity = k ? .7 : .3; move(p.div, [{ opacity: k ? .95 : .1, transform: 'translateX(-1.5px)' }, { opacity: k ? .1 : .95, transform: 'translateX(1.5px)' }], { duration: 2600 });
@@ -839,7 +763,7 @@ export function createScene(page, base0 = sketch(page)) {
   for (const g of ORDER) {
     const mine = front.filter(l => l.g === g).sort((a, b) => b.y - a.y);
     const p = part('strip' + g, () => stage + (needKey[g] || ''), function* () { const c = sheetOf(crop(boxOf(mine, stage, need))); for (const l of mine) { paintLock(c, l, stage, 0, need); yield; } grain(c, .6); return c; });
-    sway(p.div, g, base[g], .75); strips.push(p);
+    p.fall = strips.length; sway(p.div, g, base[g], .75); strips.push(p);
   }
   // book leaves hang in front of the fronds, one sheet to a strip, breathing with it
   for (const g of ORDER) {
@@ -869,7 +793,7 @@ export function createScene(page, base0 = sketch(page)) {
 
   /** Roots, trunk, boughs, the island and everything that lives on it. */
   function* paintWood() {
-    const c = sheetOf(crop([4, 140, 382, 512])), w = R(7), girth = [.74, .83, .93, 1, 1.04][stage], tree = buildTree(R(4), girth), more = [.5, .65, .85, 1, 1][stage];
+    const c = sheetOf(crop([4, 140, 382, 512])), w = R(7), girth = GIRTH[stage], tree = limbs(girth), more = [.5, .65, .85, 1, 1][stage];
     island(c, w); yield; grass(c, R(14), 60, 1); yield;
     // moonlight comes from the right: that flank of the trunk is bright, the far one keeps its shadow
     const shade = (x, y) => clamp(1.1 - .26 * smooth(500, 330, y) * smooth(120, 0, abs(x - 182)) - (x < 158 && y > 420 ? .1 : 0) + .5 * smooth(160, 204, x) * smooth(340, 430, y) + .12, .3, 1.7);
@@ -897,8 +821,9 @@ export function createScene(page, base0 = sketch(page)) {
 
   /** The lake: washes, then the finished tree turned over and pulled about, then light and pen. */
   function* paintWater() {
-    const h = end - HORIZON, c = sheetOf([L, HORIZON, Rr - L, h]), bq = min(q, 1.45, Math.sqrt(3.2e5 / ((Rr - L) * h))), r = R(40);
-    const P = yield* pigment(L, HORIZON, Rr - L, h, bq); c.imageSmoothingQuality = 'high'; c.drawImage(P, L, HORIZON, P.width / bq, P.height / bq); P.width = 0; yield;
+    const h = end - HORIZON, c = sheetOf([L, HORIZON, Rr - L, h]), bq = jobs.wq, r = R(40);
+    const mixed = jobs.water.dots || (jobs.water.dots = yield* pigment(L, HORIZON, Rr - L, h, bq)), [P] = dots(mixed.W, mixed.H, mixed.D);   // kept, as the lake is painted again whenever the tree grows
+    c.imageSmoothingQuality = 'high'; c.drawImage(P, L, HORIZON, P.width / bq, P.height / bq); P.width = 0; yield;
     c.fillStyle = 'rgba(255,217,138,.35)'; for (let i = 0; i < 5; i++) c.fillRect(26 + r.pm(2), HORIZON + 3 + i * 3.4, r.in(3, 9), .7);
     const sh = 640, k = q * .5, H = min(196, end - sh + 5), sq = .42, tmp = document.createElement('canvas'), tw = tmp.width = Math.ceil(390 * k), tc = tmp.getContext('2d'); tmp.height = Math.ceil(196 * k);
     tc.setTransform(k, 0, 0, -sq * k, 0, sh * sq * k); for (const p of [far, wood, crowns, ...strips, ...leaves]) if (p.cv) tc.drawImage(p.cv, ...p.cv.box);
@@ -932,17 +857,22 @@ export function createScene(page, base0 = sketch(page)) {
     if (busy || dead) return; busy = true; let t = performance.now();
     const rest = async () => { await new Promise(r => setTimeout(r)); t = performance.now(); };
     for (;;) {
-      const todo = parts.filter(p => p.done !== p.key()), p = (!first && todo.find(p => p.quick)) || todo.find(p => !p.last && !p.leaf) || todo.find(p => p.leaf) || todo[0]; if (!p) break;
+      const all = parts.filter(p => p.done !== p.key()), todo = all.filter(p => !p.jobs || p.jobs.every(j => j.done));
+      if (all.length && !todo.length) { await Promise.race(all.map(p => Promise.all(p.jobs.map(j => j.wait)))); if (dead) return; t = performance.now(); continue; }
+      const p = (!first && todo.find(p => p.quick)) || todo.find(p => !p.last && !p.leaf) || todo.find(p => p.leaf) || todo[0]; if (!p) break;
       const key = p.key(), g = p.paint(); let v;
       try { while (!(v = turn(g)).done) if (performance.now() - t > (first && on ? 28 : 9)) { await rest(); if (dead) return; } } catch (e) { console.error(e); v = { value: null }; } // one part failing must not cost her the picture
       hang(p, v.value && v.value.canvas); p.done = key; marks[p.name] = Math.round(performance.now() - t0);
     }
     busy = false;
-    if (first) { first = false; animate(); marks.all = Math.round(performance.now() - t0); later(() => { ghost.style.opacity = 0; later(() => { [...ghost.children].forEach(free); free(under); ghost.remove(); }, 1000); }, 500); api.onready && api.onready(); }
+    if (first) { first = false; dismiss(); animate(); marks.all = Math.round(performance.now() - t0); later(() => { ghost.style.opacity = 0; later(() => { [...ghost.children].forEach(free); free(under); ghost.remove(); }, 1000); }, 500); api.onready && api.onready(); }
   }
   function hang(p, cv) {
-    const old = p.cv, slow = on && !p.quick; p.cv = cv || null;
-    if (cv) { if (slow) { cv.style.opacity = 0; cv.style.transition = 'opacity .7s'; } p.div.prepend(cv); if (old && slow) p.div.append(cv); if (slow) { cv.getBoundingClientRect(); requestAnimationFrame(() => { cv.style.opacity = 1; }); } }
+    const old = p.cv, slow = on && (first || !p.quick); p.cv = cv || null;
+    if (cv) { if (slow) { cv.style.opacity = 0; cv.style.transition = 'opacity .7s'; }
+      // the first time, the curtain comes down from the middle outwards and the books light up after it
+      if (slow && first && p.fall !== undefined) { cv.style.transition = `opacity .55s ${p.fall * 45}ms,transform .95s cubic-bezier(.2,.7,.25,1) ${p.fall * 45}ms`; if (!calm) { cv.style.transformOrigin = '50% 0'; cv.style.transform = 'scaleY(.84)'; } }
+      if (slow && first && p.leaf) cv.style.transition = `opacity .7s ${260 + ORDER.indexOf(p.g) * 60}ms`; p.div.prepend(cv); if (old && slow) p.div.append(cv); if (slow) { cv.getBoundingClientRect(); requestAnimationFrame(() => { cv.style.opacity = 1; cv.style.transform = ''; }); } }
     if (old) { if (!slow) free(old); else { old.style.transition = 'opacity .7s'; later(() => { old.style.opacity = 0; later(() => free(old), 750); }, 700); } }
   }
 
@@ -958,32 +888,50 @@ export function createScene(page, base0 = sketch(page)) {
     [() => [snailAt[0] + 1, snailAt[1] - 6], 17, () => { const st = snail.div.style; st.transformOrigin = `${(snailAt[0] + ox) * s}px ${(snailAt[1] - 2 - top) * s}px`; st.transform = 'scale(.3,.5)'; st.opacity = 0; clearTimeout(home); home = setTimeout(() => { st.transform = ''; st.opacity = 1; }, 4200); }],
   ];
 
+  /* a new leaf: a light at the stem, a furled bud that lengthens, opens wide to be looked at, and settles */
+  const OPENING = 3000, proud = b => clamp(48 / b.S, 1.4, 2.4);
+  const spark = (x, y, z, rgbOf) => { const f = sheetOf([x - z, y - z, z * 2, z * 2], min(1, 24 / z)), g = f.createRadialGradient(x, y, 0, x, y, z); for (const [at, a] of [[0, .95], [.16, .6], [.45, .2], [1, 0]]) g.addColorStop(at, `rgba(${rgbOf},${a})`); f.fillStyle = g; f.fillRect(x - z, y - z, z * 2, z * 2); f.canvas.style.opacity = 0; return f.canvas; };
+  function unfold(b, wait, motes) {
+    const e = b.el; if (!e.animate) return;
+    const big = proud(b), turn = b.a > PI / 2 ? 1 : -1, form = (l, w, t) => `rotate(${b.a + t * turn}rad) scale(${l},${w}) rotate(${-b.a}rad)`, div = leaves[b.g].div, E = 'cubic-bezier(.45,0,.3,1)';
+    e.animate([[0, 0, 0, .9], [.16, .3, .12, .8], [.4, .95 * big * .8, .2 * big, .42], [.62, big, big, -.12], [.72, big * .98, big * .96, .05], [.9, 1, 1, -.05], [1, 1, 1, 0]].map(([offset, l, w, t]) => ({ offset, transform: form(l, w, t), easing: E })), { duration: OPENING, delay: wait, fill: 'backwards' });
+    div.style.zIndex = 1; later(() => { if (!items.some(i => i.g === b.g && i.fresh)) div.style.zIndex = ''; }, wait + OPENING + 400);
+    const col = b.kind === 'rose' ? '255,190,176' : '255,232,150', halo = spark(b.x, b.y, 58, col), all = [halo]; root.append(halo);
+    halo.animate([{ opacity: 0, transform: 'scale(.15)' }, { opacity: .75, transform: 'scale(.5)', offset: .3 }, { opacity: .85, transform: 'scale(1.15)', offset: .62 }, { opacity: 0, transform: 'scale(1.3)' }], { duration: OPENING + 200, delay: wait, easing: 'ease-in-out' });
+    if (motes) { const r = dice(b.n % 1e6 + 21); for (let i = 0; i < 9; i++) {
+      const m = spark(b.x, b.y, r.in(2.6, 5), col), a = i / 9 * TAU + r.pm(.4), d = r.in(26, 58) * s, x = cos(a) * d, y = sin(a) * d * .8; all.push(m); root.append(m);
+      m.animate([{ opacity: 0, transform: 'translate(0,0) scale(.4)' }, { opacity: 1, transform: `translate(${x * .7}px,${y * .7}px) scale(1)`, offset: .3 }, { opacity: .8, transform: `translate(${x}px,${y + 14}px) scale(.9)`, offset: .62 }, { opacity: 0, transform: `translate(${x * 1.1 + r.pm(12)}px,${y + 50}px) scale(.5)` }], { duration: r.in(1900, 2700), delay: wait + OPENING * .42, easing: 'ease-out' });
+    } }
+    later(() => all.forEach(free), wait + OPENING * .42 + 2800);
+  }
+
   const api = {
     el: root, marks, places: [], onready: null, onlost: null, toPx, scale: s, foot,
     get ready() { return !first; },
+    get busy() { return busy; },
     get area() { return [...root.querySelectorAll('canvas')].reduce((a, c) => a + c.width * c.height, 0); },
     /** list: [{ id, n, kind: 'leaf'|'rose'|'bud', slot, nth, fresh }], done: finished books */
     show(list, done) {
       stage = stageFor(done); size = done < 16 ? 30 : Math.round(lerp(30, 13.5, clamp(Math.log(done / 16) / Math.log(12))) / 1.5) * 1.5;
       const was = new Map(items.map(b => [b.id, b])); need = new Map();
       items = list.map(b => {
-        const p = slots[b.slot], r = dice(b.n % 1e6 + 3), sd = (p.x < 180 ? -1 : 1) * (b.nth % 2 ? -1 : 1), S = b.kind === 'bud' ? max(18, size * .8) : size * (done >= 16 ? r.in(.84, 1.24) : r.in(.92, 1.1)), edge = p.x < 62 ? 1 : p.x > 328 ? -1 : 0, lean = b.kind === 'bud' ? r.in(.05, .4) : r.in(.25, .95), a = PI / 2 - (edge ? edge * (lean * .7 - .2) : sd * lean);   // near the edge of the page they lean in
+        const p = slots[b.slot], r = dice(b.n % 1e6 + 3), sd = (p.x < 180 ? -1 : 1) * (b.nth % 2 ? -1 : 1), S = b.kind === 'bud' ? max(18, size * .8) : size * (done >= 16 ? r.in(.84, 1.24) : r.in(.92, 1.1)), edge = p.x < 62 ? 1 : p.x > 328 ? -1 : 0, turn = dice(b.n % 1e6 + 9)(), lean = b.kind === 'bud' ? r.in(.05, .4) : r.in(.25, .95) * (edge ? 1 : turn < .24 ? -.45 : turn > .84 ? 1.4 : 1), a = PI / 2 - (edge ? edge * (lean * .7 - .2) : sd * lean);   // near the edge of the page they lean in
         need.set(p.f, max(need.get(p.f) || 0, p.j)); const x0 = p.x, y0 = p.y + b.nth * size * .6;
         const it = { ...b, g: p.g, S, a, x0, y0, x: x0 + cos(a) * S * .5, y: y0 + sin(a) * S * .5 }; it.key = [b.id, b.kind, b.slot, b.nth, S, list.length > 16].join(':'); it.el = (was.get(b.id) || {}).el; return it;
       });
       // only leaves hanging where this stage would not yet have a frond need a word with the painter
       needKey = {}; for (const l of front) for (const f of l.F) { const j = need.get(f.id); if (j === undefined) continue; const [g] = [grown({ F: [f] }, stage)[0]]; if (!g || g.P.length < j + 4) needKey[l.g] = (needKey[l.g] || '') + '|' + f.id + '.' + j; else need.delete(f.id); }
       for (const [id, b] of was) { const now = items.find(i => i.id === id); if (b.el && !(now && now.fresh && now.key === b.key)) { free(b.el); if (now) now.el = null; } }
-      for (const b of items) if (b.fresh && !b.el) { const z = b.S * 1.15, c = sheetOf([b.x - z, b.y - z, z * 2, z * 2]); drawItem(c, b); b.el = c.canvas; b.el.className = 'tree-wait'; b.el.style.transformOrigin = `${(b.x0 - b.x + z) * s}px ${(b.y0 - b.y + z) * s}px`; leaves[b.g].div.append(b.el); }
-      api.places = items.map(b => ({ id: b.id, x: (b.x + ox) * s, y: (b.y - top) * s }));
+      for (const b of items) if (b.fresh && !b.el) { const z = b.S * 1.15, c = sheetOf([b.x - z, b.y - z, z * 2, z * 2], min(2, proud(b))); drawItem(c, b); b.el = c.canvas; b.el.className = 'tree-wait'; b.el.style.transformOrigin = `${(b.x0 - b.x + z) * s}px ${(b.y0 - b.y + z) * s}px`; leaves[b.g].div.append(b.el); }
+      api.places = items.map(b => ({ id: b.id, x: (b.x + ox) * s, y: (b.y - top) * s, dx: cos(b.a) * b.S * .5 * s, dy: sin(b.a) * b.S * .5 * s }));
       work();
     },
     /** Let the waiting leaves open, one after another. */
     open() {
       const F = items.filter(b => b.fresh);
       F.forEach((b, i) => {
-        const wait = calm ? 0 : i * 140; b.el.style.animationDelay = wait + 'ms'; b.el.classList.replace('tree-wait', 'tree-open');
-        setTimeout(() => { if (dead) return; const now = items.find(x => x.id === b.id); if (!now || !now.fresh) return; now.fresh = false; const e = now.el, p = leaves[now.g], put = () => p.done === p.key() ? free(e) : later(put, 50); now.el = null; work(); if (e) put(); }, calm ? 60 : wait + 2000);
+        const wait = calm ? 0 : i * 160; b.el.classList.remove('tree-wait'); if (!calm) unfold(b, wait, F.length < 4);
+        setTimeout(() => { if (dead) return; const now = items.find(x => x.id === b.id); if (!now || !now.fresh) return; now.fresh = false; const e = now.el, p = leaves[now.g], put = () => p.done === p.key() ? free(e) : later(put, 50); now.el = null; work(); if (e) put(); }, calm ? 60 : wait + OPENING + 60);
       });
     },
     /** A quiet surprise, if there is one here. */

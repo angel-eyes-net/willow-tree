@@ -7,6 +7,42 @@
 <meta name="description" content="A little reading tree.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#17323a">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<script>
+// The last safety net: if the app does not start, say so and offer to try again. Plain old script on
+// purpose, so that it still runs when the rest could not be fetched. js/app.js sets willowUp when all is well.
+(function () {
+  var box = null, broken = false, TRIES = 'willow.tries';
+  function tries(n) { try { if (n === undefined) return +sessionStorage.getItem(TRIES) || 0; sessionStorage.setItem(TRIES, n); } catch (e) { return 0; } }
+  function again() {
+    var go = function () { location.reload(); }, n = tries() + 1; tries(n);
+    // Failed twice in a row: the copy of the app kept on the phone may be damaged. If the site answers, fetch
+    // it all anew. Her books are not in there and are never touched.
+    if (n < 2 || !window.caches || !window.fetch) return go();
+    setTimeout(go, 6000);
+    fetch('manifest.webmanifest?' + Date.now(), { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) return;
+      return caches.keys().then(function (all) { return Promise.all(all.filter(function (k) { return k.indexOf('willow-app-') === 0; }).map(function (k) { return caches.delete(k); })); });
+    }).then(go, go);
+  }
+  function fail() {
+    if (box || !document.body) return;
+    box = document.createElement('div');
+    box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:24px;background:#17323a';
+    var b = document.createElement('button'); b.type = 'button';
+    b.textContent = 'Something went wrong. Tap to try again.';
+    b.style.cssText = '-webkit-appearance:none;appearance:none;max-width:300px;padding:18px 26px 20px;border:1px solid #1b120c;border-radius:3px;background:#ebdebc;color:#271b11;font:22px/1.35 Fell,Palatino,Georgia,serif';
+    b.onclick = again; box.appendChild(b); document.body.appendChild(box);
+  }
+  window.addEventListener('error', function (e) { // a stylesheet that did not arrive
+    if (e.target && e.target.rel === 'stylesheet') { broken = true; fail(); }
+  }, true);
+  // The app's own scripts have run, or failed, before this event.
+  document.addEventListener('DOMContentLoaded', function () { if (broken || !window.willowUp) fail(); });
+  setTimeout(function () { if (!window.willowUp) fail(); }, 30000);
+  window.willowStarted = function () { window.willowUp = true; if (broken) return; tries(0); if (box) { box.remove(); box = null; } };
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Willow">
@@ -14,9 +50,39 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
+<!-- what the iPhone shows while the app starts: made by tests/launch-images.cjs -->
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1170x2532.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1125x2436.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1284x2778.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1179x2556.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1290x2796.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1206x2622.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1320x2868.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1260x2736.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="icons/launch/828x1792.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch/1242x2688.jpg">
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="icons/launch/750x1334.jpg">
 <link rel="preload" href="fonts/fell.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/fell-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/ink.js">
+<link rel="modulepreload" href="js/tree.js">
+<link rel="modulepreload" href="js/books.js">
+<link rel="modulepreload" href="js/quotes.js">
+<link rel="modulepreload" href="js/stars.js">
+<link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/cardart.js">
+<link rel="modulepreload" href="js/known.js">
+<link rel="modulepreload" href="js/notes.js">
+<link rel="modulepreload" href="js/recs.js">
+<link rel="modulepreload" href="js/settings.js">
+<link rel="modulepreload" href="data/notes.js">
+<link rel="modulepreload" href="data/chart.js">
+<link rel="modulepreload" href="data/cards.js">
+<link rel="modulepreload" href="data/recs.js">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/tree.css">
 <link rel="stylesheet" href="css/books.css">
@@ -26,6 +92,7 @@
 <link rel="stylesheet" href="css/settings.css">
 </head>
 <body>
+<div id="first" aria-hidden="true"></div>
 <div id="ground" aria-hidden="true" hidden></div>
 <main id="view" tabindex="-1"></main>
 <nav id="tabs" aria-label="Sections">

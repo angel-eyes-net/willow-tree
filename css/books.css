@@ -12,6 +12,8 @@
 /* paintings, with a button over each book */
 .book-wood{position:relative;margin:0 -12px}
 .book-art{position:absolute;pointer-events:none}
+.book-back{background:linear-gradient(#2d2a26,#2d2a26) 5px 2px/calc(100% - 10px) calc(100% - 20px) no-repeat} /* bare wood until the painting is dry */
+.book-waiting{cursor:pointer}
 .book-art canvas{display:block;animation:fade .25s}
 .book-art.kept canvas{animation:none}
 .book-spine,.book-cover,.book-flat{position:absolute;padding:0;border:0;border-radius:0;background:none;transform-origin:0 100%}
@@ -58,6 +60,7 @@
 .book-save{position:sticky;bottom:calc(-26px - env(safe-area-inset-bottom));z-index:1;margin:0 -20px calc(-26px - env(safe-area-inset-bottom));padding:0 20px calc(14px + env(safe-area-inset-bottom));background:var(--paper) var(--paper-art) 0 0/512px 512px}
 .book-save hr{margin:0 -14px 5px}
 .book-save .btn{width:100%;min-height:54px}
+.book-typing .book-save{padding-bottom:4px} /* over the keyboard there is no rounded corner to keep clear of */
 .book-problem{margin:0 0 8px;color:var(--bad);font-size:16px}
 
 /* matching titles, laid over what is below the field */

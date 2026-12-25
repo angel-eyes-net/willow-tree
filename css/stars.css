@@ -15,22 +15,8 @@
 .star-face.front,.star-card.up .back{visibility:hidden}
 .star-card.up .front{visibility:visible}
 .star-face canvas{display:block;width:100%;height:100%}
-.star-face svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.300;stroke-linecap:round;stroke-linejoin:round}
-.star-face .star-fill{fill:currentColor;stroke:none}
-.star-plain{display:block;height:100%}
-.back .star-plain{background:#1d4240;color:rgba(169,201,139,.7)}
-.back .star-moonlit{fill:var(--moon);stroke:none;opacity:.94}
-.back .crater{stroke:#cfc7ac}
-.back .frond{stroke:#8fb47c;stroke-width:1.100;fill:#2b5449}
-.back .branch{stroke-width:2}
-.back .ripple{stroke:var(--moon);opacity:.5}
-.back .star-fill{fill:var(--rose)}
-.front .star-plain{background:var(--paper);color:#24504a}
+.star-plain{display:flex;align-items:center;justify-content:center;width:100%;height:100%;background-size:100% 100%}
 .star-face.front{-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
-.front .thin{stroke-width:.8;opacity:.6}
-.front .rose{stroke:#b8635c}
-.front .star-num{fill:currentColor;stroke:none;font:13px var(--serif);letter-spacing:.12em;text-anchor:middle}
-.front .star-fill{opacity:.75}
 .star-name{position:absolute;left:24px;right:24px;top:266px;height:48px;display:flex;align-items:center;justify-content:center;font:400 20px/1.1 var(--serif);color:var(--paper-ink)}
 .star-reading{min-height:52px}
 .star-says{font:400 22px/1.4 var(--serif);text-align:center;animation:fade .6s}

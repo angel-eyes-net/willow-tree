@@ -151,7 +151,7 @@ export function openSettings() {
       catch (e) { if (e.name === 'AbortError') return; }
     }
     const link = h('a', { download: name });
-    if ('download' in link && !navigator.standalone) {
+    if ('download' in link && !navigator.standalone && 'serviceWorker' in navigator) { // the browsers inside other apps can't save files
       link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);

@@ -14,6 +14,16 @@ export function h(tag, props = {}, ...kids) {
   if (el.style && !SVG.has(tag)) dressControl(el); // buttons, fields and rules are drawn, see js/ink.js
   return el;
 }
+// An impatient second tap must not land on whatever a sheet uncovers or puts in the same place.
+let tap = null, spent = null;
+const settle = () => { spent = tap && performance.now() - tap.at < 900 ? { x: tap.x, y: tap.y, until: performance.now() + 380 } : null; };
+for (const type of ['touchend', 'mousedown', 'click']) document.addEventListener(type, e => {
+  const p = e.changedTouches ? e.changedTouches[0] : e;
+  if (!e.isTrusted || !p || (type !== 'touchend' && !e.detail)) return; // made by a key, not a finger
+  if (spent && performance.now() > spent.until + 1500) spent = null; // whatever the event's own clock says
+  if (spent && e.timeStamp < spent.until && Math.hypot(p.clientX - spent.x, p.clientY - spent.y) < 30) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
+  if (type === 'click') tap = { x: p.clientX, y: p.clientY, at: performance.now() };
+}, { capture: true, passive: false });
 /** Bottom sheet. Returns { close }. body is a node or array of nodes. */
 export function sheet({ title, body, onClose }) {
   const back = document.activeElement;
@@ -22,6 +32,7 @@ export function sheet({ title, body, onClose }) {
     if (!open) return;
     open = false;
     shade.remove();
+    settle();
     document.removeEventListener('keydown', onKey);
     if (!document.querySelector('.shade')) document.body.style.overflow = '';
     if (back && back.isConnected) back.focus({ preventScroll: true });
@@ -44,6 +55,7 @@ export function sheet({ title, body, onClose }) {
   document.body.style.overflow = 'hidden';
   document.getElementById('toast').replaceChildren();
   document.getElementById('layer').append(shade);
+  settle();
   panel.focus({ preventScroll: true });
   return { close };
 }

@@ -10,13 +10,13 @@
 // Adding a file to the app? Add it to FILES too.
 const PREFIX = 'willow-app-'; // other sites share this origin: only touch caches with this prefix
 const META = PREFIX + 'meta';
-const WAIT = 3000;
-const GIVE_UP = 30000;
+const WAIT = 2000;
+const GIVE_UP = 30000; // this long without a single file arriving
 const names = (dir, list, ext) => list.split(' ').map(n => `${dir}/${n}.${ext}`);
 const FILES = [
   'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png',
   ...names('css', 'base tree books quotes stars notes settings', 'css'),
-  ...names('js', 'cardart app store ui ink scene tree books quotes stars notes recs settings known', 'js'),
+  ...names('js', 'cardart app store ui ink scene pigment tree books quotes stars notes recs settings known', 'js'),
   ...names('fonts', 'fell fell-italic figures text text-italic text-bold text-ext hand', 'woff2'),
   ...names('data', 'chart cards notes recs library', 'js'),
 ];
@@ -34,16 +34,21 @@ async function setMeta(key, value) {
 
 async function download() {
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), GIVE_UP);
+  let timer;
+  const patience = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), GIVE_UP); };
+  patience();
   try {
+    const old = await getMeta('latest');
     const got = await Promise.all(FILES.map(async path => {
       const res = await fetch(url(path), { cache: 'no-cache', signal: stop.signal });
-      if (res.status === 404 && path !== 'index.html') return null; // a missing file is skipped
+      // A missing file is skipped, unless the last set had it: then the site is halfway through an update.
+      if (res.status === 404 && path !== 'index.html' && !await fromSet(old, path)) return null;
       if (res.status !== 200 || res.redirected) throw new Error(`${path}: ${res.status}`);
-      return { path, tag: res.headers.get('etag'), type: res.headers.get('content-type') || '', body: await res.arrayBuffer() };
+      const body = await res.arrayBuffer();
+      patience();
+      return { path, tag: res.headers.get('etag'), type: res.headers.get('content-type') || '', body };
     }));
     const tags = got.map(f => f ? f.path + f.tag : '-').join('|');
-    const old = await getMeta('latest');
     const known = got.every(f => !f || f.tag);
     if (old && known && old.tags === tags && await caches.has(old.name)) return tidy();
 
@@ -52,7 +57,7 @@ async function download() {
     await Promise.all(got.filter(Boolean).map(f => cache.put(url(f.path), new Response(f.body, { headers: { 'Content-Type': f.type } }))));
     await setMeta('latest', { name, tags }); // only now does the set count as complete
     await tidy();
-  } finally { clearTimeout(timer); }
+  } catch (e) { stop.abort(); throw e; } finally { clearTimeout(timer); }
 }
 let downloading = null;
 const refresh = () => downloading || (downloading = download().finally(() => { downloading = null; }));

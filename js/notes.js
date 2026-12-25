@@ -51,14 +51,11 @@ const flourish = (c, w, h_, r) => {
   shape(c, r, ring(w / 2, 19, 3, 3.2, 7, 0, r, 0.1), C.rose, 0.9);
 };
 
-export function openNote() {
-  const now = new Date(), date = today(now);
-  const before = opened(date);
-  const { note, seen } = before ? { note: before } : pick(now);
-  if (!note) return;
-
+/** Folds a letter. paint() does its next bit of painting and says whether there is more. */
+function fold(note, before, now) {
+  const jobs = [];
   const text = h('p', { class: 'note-text', tabindex: '-1' }, curly(note.text));
-  const part = (cls, name, back, ...kids) => dress(h('div', { class: cls }, ...kids), letterPart(name, back), { key: 'notes:' + name + (back ? '-back' : ''), step: 4 });
+  const part = (cls, name, back, ...kids) => { const e = h('div', { class: cls }, ...kids); jobs.push(() => dress(e, letterPart(name, back), { key: 'notes:' + name + (back ? '-back' : ''), step: 4 })); return e; };
   const letter = h('div', { class: 'note-letter on-paper' + (before ? ' is-open' : '') },
     part('note-mid', 'mid', false, text),
     h('div', { class: 'note-flap note-low', 'aria-hidden': 'true' }, part('note-in', 'low', false, drawn('note-sprig', 110, 34, flourish)), part('note-out', 'low', true)),
@@ -67,21 +64,55 @@ export function openNote() {
       h('div', { class: 'note-out' }, part('note-outer', 'top', true),
         h('span', { class: 'note-seal' }, [...[0, 1].map(side => drawn('note-half note-half-' + side, 64, 64, sealHalf(side))), drawn('note-half note-whole', 64, 64, sealHalf(null))]))),
     h('div', { class: 'note-fly', 'aria-hidden': 'true' }, drawn('note-string', 132, 40, paintString), drawn('note-firefly', 84, 84, paintFirefly)));
+  const stage = h('div', { class: 'note-stage on-night' }, letter, h('p', { class: 'note-after dim' }, 'There’s a new one tomorrow.'));
+  jobs.push(() => dress(stage, paintDusk, { key: 'notes:dusk', step: 8 }));
+  // The flaps are as tall as it takes to meet in the middle, however long the note.
+  const measure = () => letter.style.setProperty('--flap', Math.max(92, Math.ceil(text.parentNode.offsetHeight / 2) + 6) + 'px');
+  return { note, before, date: today(now), wide: innerWidth, high: innerHeight, text, letter, stage, measure, paint: () => { const job = jobs.shift(); if (job) job(); return jobs.length > 0; } };
+}
+const faces = () => (document.fonts ? Promise.all([document.fonts.load('italic 25px Fell'), document.fonts.ready]).catch(() => {}) : Promise.resolve());
+const tidyUp = () => { forget('notes:'); forget('own:notes:'); };
+
+// Today's letter is folded and painted ahead, a little at a time and out of sight, so it opens the moment she taps.
+let ready = null, desk = null;
+const clear = () => { if (desk) desk.remove(); desk = ready = null; };
+async function prepare() {
+  await faces();
+  if (ready || document.querySelector('.shade') || !hasUnseenNote()) return;
+  const now = new Date(), { note } = pick(now);
+  if (!note) return;
+  try {
+    const mine = ready = fold(note, null, now);
+    desk = h('div', { class: 'note-desk', 'aria-hidden': 'true' }, mine.stage);
+    document.body.append(desk);
+    mine.measure();
+    const step = () => { if (ready === mine && desk && mine.paint()) setTimeout(step, 60); };
+    setTimeout(step, 60);
+  } catch (e) { console.error(e); clear(); } // then it is made when she taps
+}
+setTimeout(prepare, 1900); // after the tree has settled
+
+export function openNote() {
+  const now = new Date(), date = today(now);
+  const before = opened(date);
+  const { note, seen } = before ? { note: before } : pick(now);
+  if (!note) return;
+
+  const fits = ready && !before && ready.note === note && ready.date === date && ready.wide === innerWidth && ready.high === innerHeight;
+  const made = fits ? ready : fold(note, before, now), { text, letter, stage, measure } = made;
+  clear();
 
   if (!before) {
     const unfold = h('button', { class: 'note-unfold', onclick: () => {
-      markOpened(note, seen, date);
       letter.classList.add('is-open');
       text.focus({ preventScroll: true });
       unfold.remove();
+      markOpened(note, seen, date);
     } }, h('span', {}, 'Tap to unfold'));
     letter.append(unfold);
   }
-  const stage = dress(h('div', { class: 'note-stage on-night' }, letter,
-    h('p', { class: 'note-after dim' }, 'There’s a new one tomorrow.')), paintDusk, { key: 'notes:dusk', step: 8 });
-  sheet({ title: 'A firefly brought this', body: stage, onClose: () => { forget('notes:'); forget('own:notes:'); } });
-  // The flaps are as tall as it takes to meet in the middle, however long the note.
-  const measure = () => letter.style.setProperty('--flap', Math.max(92, Math.ceil(text.parentNode.offsetHeight / 2) + 6) + 'px');
+  sheet({ title: 'A firefly brought this', body: stage, onClose: tidyUp });
   measure();
-  if (document.fonts) document.fonts.ready.then(measure);
+  while (made.paint());
+  faces().then(measure);
 }

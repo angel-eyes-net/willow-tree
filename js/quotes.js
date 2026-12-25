@@ -3,6 +3,7 @@
 // one canvas behind each scrap, only while it is near the screen (see hang, below).
 import { store } from './store.js';
 import { h, sheet, ask, toast, hash } from './ui.js';
+import { aboveKeys } from './books.js';
 import { INK, C, LEAF, N, lerp, clamp, mix, rgb, ramp, dice, canvas, picture, spot, drawSpot, spline, pen, ink, line, blob, poly, wash, shape, ring, hatch, blooms, sprig, tube, layPaper, grain, frame } from './ink.js';
 
 const { min, max, sin, cos, abs, hypot, exp, PI, sqrt, ceil, floor, round, atan2 } = Math;
@@ -264,9 +265,12 @@ function paint(el) {
 }
 function drop(el) { const old = el.querySelector('.quote-art'); if (old) { old.width = old.height = 0; old.remove(); } el.classList.remove('quote-drawn'); }
 
-/** Paints scraps as they come near the screen and lets them go when they are far away again. */
+const KEEP = 40e6; // bytes of painted scraps held for when she scrolls back
+/** Paints scraps as they come near the screen, and lets go of those she left longest ago. */
 function gallery() {
   let near = new Set(), queue = [], ticking = 0, seen = null, width = 0, gone = false;
+  const away = new Set(); // painted, but no longer near: the longest gone come first
+  const spare = () => { const size = e => { const a = e.querySelector('.quote-art'); return a ? a.width * a.height * 4 : 0; }; let held = 0; for (const e of away) held += size(e); for (const e of away) { if (held <= KEEP) break; held -= size(e); away.delete(e); drop(e); } };
   const mid = e => { const b = e.getBoundingClientRect(); return abs((b.top + b.bottom) / 2 - innerHeight / 2); };
   const tick = () => {
     ticking = 0; queue = queue.filter(e => near.has(e) && e.isConnected); if (!queue.length) return;
@@ -274,14 +278,14 @@ function gallery() {
     if (queue.length) ticking = requestAnimationFrame(tick);
   };
   const want = e => { if (!queue.includes(e)) queue.push(e); if (!ticking) ticking = requestAnimationFrame(tick); };
-  const again = () => { if (!gone) near.forEach(want); };
+  const again = () => { if (gone) return; away.forEach(drop); away.clear(); near.forEach(want); };
   const resized = new ResizeObserver(L => { const w = round(L[0].contentRect.width); if (width && w !== width) again(); width = w; });
   if (document.fonts) document.fonts.load('20px "Willow Hand"').then(() => document.fonts.ready).then(again, () => {});
-  const clear = () => { if (seen) seen.disconnect(); near.forEach(drop); near = new Set(); queue = []; cancelAnimationFrame(ticking); ticking = 0; };
+  const clear = () => { if (seen) seen.disconnect(); near.forEach(drop); away.forEach(drop); away.clear(); near = new Set(); queue = []; cancelAnimationFrame(ticking); ticking = 0; };
   return {
     hang(box) {
       clear(); resized.observe(box);
-      seen = new IntersectionObserver(L => L.forEach(x => { const e = x.target; if (x.isIntersecting) { if (!near.has(e)) { near.add(e); want(e); } } else if (near.delete(e)) drop(e); }), { rootMargin: '1000px 0px' });
+      seen = new IntersectionObserver(L => { L.forEach(x => { const e = x.target; if (x.isIntersecting) { if (!near.has(e)) { near.add(e); if (!away.delete(e)) want(e); } } else if (near.delete(e)) { away.delete(e); if (e.querySelector('.quote-art')) away.add(e); } }); spare(); }, { rootMargin: '1000px 0px' });
       const all = [...box.querySelectorAll('.quote-scrap')]; all.slice(0, 3).forEach(e => { near.add(e); try { paint(e); } catch (err) { console.error(err); } }); all.forEach(e => seen.observe(e));
     },
     clear() { gone = true; clear(); resized.disconnect(); },
@@ -316,7 +320,9 @@ export function openQuote(arg) {
   const old = id ? store.get().quotes.find(q => q.id === id) : null;
   if (id && !old) { toast('That quote is no longer here'); return; }
   const books = [...store.get().books].sort((a, b) => words(a.title).localeCompare(words(b.title)));
-  const wanted = old ? old.bookId : bookId;
+  // Without a hint, start with the one book she is reading, or the only one she has read.
+  const opened = books.filter(b => b.status !== 'want'), reading = books.filter(b => b.status === 'reading'), likely = opened.length === 1 ? opened[0] : reading.length === 1 ? reading[0] : null;
+  const wanted = old ? old.bookId : bookId || (likely && likely.id);
   const known = books.some(b => b.id === wanted);
   const start = { text: old ? old.text || '' : '', note: old ? old.note || '' : '', source: old && !known ? old.source || '' : '', book: known ? wanted : '' };
   const was = JSON.stringify(start);
@@ -366,6 +372,7 @@ export function openQuote(arg) {
   const s = sheet({
     title: old ? 'Edit quote' : 'Add a quote',
     onClose: async () => {
+      letGo();
       const now = { text: text.value, note: note.value, source: source.value, book: pick.value };
       if (settled || JSON.stringify(now) === was) return;
       if (!await ask('Close without saving?', 'What you just wrote isn’t saved yet.', 'Don’t save')) openQuote({ id, bookId, draft: now });
@@ -375,10 +382,11 @@ export function openQuote(arg) {
       books.length ? h('label', {}, 'Which book?', pick) : null,
       other,
       h('label', {}, 'Your margin note (optional)', note),
-      h('div', { class: 'row' },
+      h('div', { class: 'row book-save quote-save' },
         h('button', { class: 'btn', type: 'submit' }, old ? 'Save changes' : 'Save quote'),
         old ? h('button', { class: 'btn danger', type: 'button', onclick: remove }, 'Delete') : null)),
   });
+  const letGo = aboveKeys(text.form);
 }
 
 /* ---------- Surprise me: one quote as a full plate ---------- */

@@ -29,7 +29,7 @@
 .is-open .note-fly{transform:translate(98px,calc(70px - var(--flap,92px))) rotate(24deg) scale(.72)}
 .is-open .note-firefly{animation:none}
 @keyframes note-bob{from{transform:translateY(-2px) rotate(-2deg)}to{transform:translateY(3px) rotate(2deg)}}
-.note-unfold{position:absolute;inset:0;z-index:4;width:100%;border:0;background:none;color:#f6ecca;font:italic 400 21px/1.2 var(--serif);display:flex;align-items:flex-end;justify-content:center;padding:0 0 38px}
+.note-unfold{position:absolute;inset:0;z-index:4;width:100%;border:0;background:none;color:#f6ecca;font:italic 400 21px/1.2 var(--serif);display:flex;align-items:flex-end;justify-content:center;padding:0 0 calc(var(--flap,92px) - 50px)}
 .note-stage .note-after{position:relative;margin:0;color:var(--ink);visibility:hidden;opacity:0;transition:opacity .6s 1.2s}
 .note-stage .is-open+.note-after{visibility:visible;opacity:1}
 /* Safari does not hide the backs of the flaps reliably, so swap faces mid-fold. */
@@ -37,6 +37,14 @@
 .note-low .note-in,.note-low .note-out{transition-delay:.8s}
 .note-in,.is-open .note-out{visibility:hidden}
 .is-open .note-in{visibility:visible}
+
+/* where the letter is painted before she asks for it */
+.note-desk{position:fixed;left:0;right:0;top:0;height:0;max-width:620px;margin:0 auto;padding:0 20px;overflow:hidden;visibility:hidden;pointer-events:none}
+/* on a short screen, with Safari's bars showing, the whole letter still fits */
+@media(max-height:740px){
+  .note-mid{padding:8px 20px;min-height:170px}
+  .note-text{font-size:23px;line-height:1.32}
+}
 
 /* ---- her next book ---- */
 .note-moods{border:0;margin:0 0 14px;padding:0}
