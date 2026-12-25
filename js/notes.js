@@ -19,13 +19,15 @@ export const hasUnseenNote = () => !opened(today());
 function pick(now) {
   const date = today(now);
   const order = list => [...list].sort((a, b) => hash(date + a.id) - hash(date + b.id));
-  const special = notes.filter(n => n.on === date.slice(5));
   let seen = store.get().notesSeen.filter(byId); // forget notes that have left the list
+  const first = notes.find(n => n.first);
+  if (first && !store.get().notesSeen.length && !last().id) return { note: first, seen };
+  const special = notes.filter(n => n.on === date.slice(5));
   if (special.length) return { note: order(special)[0], seen };
 
   const hour = now.getHours();
   const time = hour >= 5 && hour < 12 ? 'morning' : hour >= 18 || hour < 5 ? 'evening' : null;
-  const fits = notes.filter(n => !n.on && (!n.time || n.time === time));
+  const fits = notes.filter(n => !n.on && !n.first && (!n.time || n.time === time));
   let fresh = fits.filter(n => !seen.includes(n.id));
   if (!fresh.length) { // a full round: start again, but not with the most recent one
     seen = seen.filter(id => !fits.some(n => n.id === id));

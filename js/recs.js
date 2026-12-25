@@ -45,10 +45,10 @@ function setSeen(ids) {
 
 // Each mood as it reads after "you keep coming back to".
 const THINGS = {
-  slowburn: 'a slow burn', enemies: 'enemies to lovers', gothic: 'all things gothic', magic: 'dark magic', academia: 'dark academia',
-  ache: 'beautiful heartbreak', wit: 'sharp, funny books', messy: 'gloriously messy women', tender: 'tender stories',
-  myth: 'myths and fairy tales', mystery: 'books full of secrets', dream: 'strange, dreamlike books', family: 'found families',
-  epic: 'big, sweeping stories', fangs: 'vampires', heat: 'a little heat',
+  slowburn: 'slow burn', enemies: 'enemies to lovers', gothic: 'gothic books', magic: 'dark magic', academia: 'dark academia',
+  ache: 'sad books', wit: 'funny books', messy: 'messy women', tender: 'sweet stories',
+  myth: 'myths and fairy tales', mystery: 'mysteries', dream: 'strange books', family: 'found family',
+  epic: 'big, epic stories', fangs: 'vampires', heat: 'spicy books',
 };
 const NO_TASTE = { score: {}, books: {}, many: [], chart: [] };
 const WORTH = [0.8, -1.5, -1, 0.5, 1.5, 2]; // by stars; the first is a book without any
@@ -119,10 +119,10 @@ function because(rec, taste, last) {
   for (const m of rec.tags) {
     if ((taste.score[m] || 0) < 0.25) continue;
     const it = THINGS[m], book = (taste.books[m] || []).reduce((a, b) => (a && a.worth >= b.worth ? a : b), null);
-    if (taste.many.includes(m)) lines.push([m, `Because you keep coming back to ${it}.`]);
-    else if (taste.chart.includes(m)) lines.push([m, `Because you told the stars you love ${it}.`]);
-    else if (book && book.worth >= 1.5) lines.push([m, `Because you loved ${book.title.trim()}, and might like ${it} again.`]);
-    else if (book && book.status === 'reading') lines.push([m, `Because you’re reading ${book.title.trim()}, in case you’d like more like it.`]);
+    if (taste.many.includes(m)) lines.push([m, `Because you read a lot of ${it}.`]);
+    else if (taste.chart.includes(m)) lines.push([m, `Because you said you like ${it}.`]);
+    else if (book && book.worth >= 1.5) lines.push([m, `Because you loved ${book.title.trim()}.`]);
+    else if (book && book.status === 'reading') lines.push([m, `Because you’re reading ${book.title.trim()}.`]);
   }
   lines.sort((a, b) => (a[0] === last.mood) - (b[0] === last.mood) || taste.score[b[0]] * rare(b[0]) - taste.score[a[0]] * rare(a[0]));
   if (!lines.length) return '';
@@ -196,7 +196,7 @@ export function openRec() {
       button('Save for later', () => {
         const saved = store.add('books', { title: rec.title, author: rec.author, status: 'want', rating: 0, thoughts: '', finishedOn: null });
         if (saved) acts.querySelector('button').focus({ preventScroll: true }); // the row was redrawn
-        else toast('That didn’t save. Please try once more.');
+        else toast('That didn’t save. Try again.');
       }, false),
       button('I’ve read it', () => addBook({ title: rec.title, author: rec.author, status: 'finished' })),
       another);
@@ -215,10 +215,10 @@ export function openRec() {
         h('p', { class: 'note-why' }, curly(rec.why)),
         reason ? h('p', { class: 'note-by', style: 'margin-top:14px;font-style:italic;line-height:1.4;overflow-wrap:break-word' }, curly(reason)) : '',
         rec.headsUp ? h('p', { class: 'note-heads' }, 'Heads up: ' + rec.headsUp + '.') : '');
-      if (got.only) toast('That’s the only one left in this pile.');
-      else if (got.again) toast('You’ve seen the whole pile, so it’s been shuffled.');
+      if (got.only) toast('That’s the only one left.');
+      else if (got.again) toast('You’ve seen them all, so we’re starting over.');
     } else {
-      front.replaceChildren(h('h3', {}, 'You have them all'), h('p', { class: 'note-why' }, 'Every book in this pile is already on your shelf. Impressive. Try another mood, or open one you’ve been saving.'));
+      front.replaceChildren(h('h3', {}, 'You’ve read them all'), h('p', { class: 'note-why' }, 'All of these are already on your shelf. Try another mood.'));
     }
     face(true);
     front.focus({ preventScroll: true });

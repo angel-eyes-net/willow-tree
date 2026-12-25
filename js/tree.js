@@ -96,10 +96,10 @@ function sliders(c) {
 /* ---------- words ---------- */
 
 function words(leaves, buds) {
-  if (leaves === 1) return 'Your first leaf has opened';
+  if (leaves === 1) return 'Your first leaf!';
   if (leaves) return `${leaves} leaves so far`;
-  if (buds) return buds === 1 ? 'One bud, nearly ready' : `${buds} buds, nearly ready`;
-  return 'Waiting for its first leaf';
+  if (buds) return buds === 1 ? '1 book on the way' : `${buds} books on the way`;
+  return 'No leaves yet';
 }
 
 function openList() {
@@ -116,8 +116,8 @@ function openList() {
   const row = (b, i) => dress(h('li', {}, h('button', { class: 'tree-row', onclick: () => { s.close(); openBook(b.id); } }, leaf(b),
     h('span', {}, b.title || 'Untitled', b.author ? h('small', {}, b.author) : null))), 'under', { seed: 1 + i % 3 });
   s = sheet({ title: 'On your willow', body: [
-    now.length ? [h('h3', { class: 'tree-kind' }, 'Still in bud'), h('ul', { class: 'tree-list' }, now.map(row))] : [],
-    done.length ? [h('h3', { class: 'tree-kind' }, 'Leaves'), done.some(b => b.rating >= 5) ? h('p', { class: 'dim tree-tip' }, 'Five star books blush.') : null, h('ul', { class: 'tree-list' }, done.map(row))] : [],
+    now.length ? [h('h3', { class: 'tree-kind' }, 'Still reading'), h('ul', { class: 'tree-list' }, now.map(row))] : [],
+    done.length ? [h('h3', { class: 'tree-kind' }, 'Leaves'), done.some(b => b.rating >= 5) ? h('p', { class: 'dim tree-tip' }, 'Your five star books are pink.') : null, h('ul', { class: 'tree-list' }, done.map(row))] : [],
   ].flat().filter(Boolean) });
 }
 

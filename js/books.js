@@ -14,7 +14,7 @@ const SUGGESTIONS = [
 ];
 const CLOTHS = 9;
 const SEARCH_FROM = 9;
-const NOT_SAVED = 'That could not be saved just now. Everything you wrote is still here, so try once more.';
+const NOT_SAVED = 'That didn’t save. What you wrote is still here, so try again.';
 
 const text = x => typeof x === 'string' ? x : '';
 const short = (s, n) => { const c = [...s]; return c.length > n ? c.slice(0, n - 1).join('').trimEnd() + '…' : s; };
@@ -550,7 +550,7 @@ export function mount(el) {
     const done = all.filter(b => b.status === 'finished').length;
     line.textContent = !all.length ? 'Nothing here yet.'
       : done ? `${plural(done, 'book', 'books')} finished, ${plural(done, 'leaf', 'leaves')} on your willow.`
-        : 'Your willow is waiting for its first leaf.';
+        : 'Finish a book and your tree gets its first leaf.';
     if (all.length < SEARCH_FROM && !search.value) searchBox.hidden = true;
     else searchBox.hidden = false;
     shelves();
@@ -567,8 +567,8 @@ export function mount(el) {
 }
 
 const welcome = (wide, easel) => h('section', { class: 'book-welcome' },
-  h('h2', {}, 'Is one of these yours?'),
-  h('p', { class: 'dim' }, 'Tap one to put it on your shelf, or add your own.'),
+  h('h2', {}, 'Do you have any of these?'),
+  h('p', { class: 'dim' }, 'Tap one to add it, or add a different one.'),
   furniture(desk(SUGGESTIONS.map(s => ({ ...s, id: s.title })), wide, false), b => addBook(SUGGESTIONS.find(s => s.title === b.title)), easel));
 
 /* ---------- matching titles while she types ---------- */
@@ -660,12 +660,12 @@ function form(book, from, unsaved = false) {
   let shown = '';
 
   const word = h('span', { class: 'book-word', 'aria-hidden': 'true' });
-  const WORDS = ['Not rated', 'Not for me', 'It had moments', 'I liked it', 'I loved it', 'It lives in me now'];
+  const WORDS = ['Not rated', 'Not for me', 'It was okay', 'I liked it', 'I loved it', 'One of my favorites'];
   const leaves = h('fieldset', { class: 'book-leaves' }, h('legend', {}, 'Your rating'), h('div', { class: 'book-leaf-row' },
     radios('book-rating', [0, 1, 2, 3, 4, 5].map(n => [n, n ? plural(n, 'leaf', 'leaves') + ': ' + WORDS[n] : 'Clear, no rating']), d.rating,
       n => n ? leafMark(n) : h('span', { class: 'book-zero' }, 'Clear'), n => { d.rating = n; check(); })), word);
   const dateBox = h('label', {}, 'Finished on', date);
-  const state = h('fieldset', { class: 'book-status' }, h('legend', {}, 'Where are you with it?'), h('div', {},
+  const state = h('fieldset', { class: 'book-status' }, h('legend', {}, 'Are you reading it?'), h('div', {},
     radios('book-status', STATUS, d.status, (v, label) => h('span', { 'data-v': v }, label), v => {
       d.status = v;
       if (v === 'finished' && !d.finishedOn) date.value = d.finishedOn = today();
@@ -683,7 +683,7 @@ function form(book, from, unsaved = false) {
     state.querySelectorAll('span').forEach((x, i) => dress(x, x.dataset.v === d.status ? ringed : unringed, { key: x.dataset.v === d.status ? 'books:ringed' : 'books:unringed', seed: i + 1 }));
     const me = plain(d.title), by = plain(d.author);
     const twin = me && store.get().books.find(b => (!book || b.id !== book.id) && plain(b.title) === me && (!by || !plain(b.author) || plain(b.author) === by));
-    const say = twin ? `${short(text(twin.title), 40)} is already on your shelf. A second copy is fine too.` : '';
+    const say = twin ? `${short(text(twin.title), 40)} is already on your shelf. You can still add it again.` : '';
     if (notice.textContent !== say) notice.textContent = say;
     if (face && shown !== d.title + '\n' + d.author) {
       shown = d.title + '\n' + d.author;
@@ -702,27 +702,27 @@ function form(book, from, unsaved = false) {
   function save(e) {
     e.preventDefault();
     const name = d.title.trim();
-    if (!name) return fail('It needs a title first.', title);
+    if (!name) return fail('Add a title first.', title);
     const finished = d.status === 'finished';
     const on = d.finishedOn || today();
-    if (finished && on > today()) return fail('That day has not happened yet. Pick today or earlier.', date);
+    if (finished && on > today()) return fail('That date is in the future.', date);
     const item = { title: name, author: d.author.trim(), status: d.status, rating: d.rating, thoughts: d.thoughts.trim(), finishedOn: finished ? on : null };
     if (!(book ? store.update('books', book.id, item) : store.add('books', item))) return fail(NOT_SAVED);
     settled = true;
     s.close();
     const label = short(name, 46);
-    toast(finished && (!book || book.status !== 'finished') ? `A new leaf for ${label}` : book ? 'Saved, just as you wrote it' : `${label} is on your shelf`);
+    toast(finished && (!book || book.status !== 'finished') ? `A new leaf for ${label}` : book ? 'Saved' : `${label} is on your shelf`);
   }
   async function remove() {
     const own = store.get().quotes.filter(q => q.bookId === book.id).length;
-    if (!await ask('Take this book off your shelf?', `${short(book.title, 80)} and your thoughts on it will be gone for good.${own ? ' The quotes you saved from it will stay.' : ''}`, 'Remove it')) return;
+    if (!await ask('Remove this book?', `${short(book.title, 80)} and what you wrote about it will be deleted.${own ? ' The quotes you saved from it will stay.' : ''}`, 'Remove it')) return;
     // Quotes outlive their book: they keep its name as their source.
     const source = [text(book.title), text(book.author)].filter(Boolean).join(', ');
     const kept = store.get().quotes.map(q => q.bookId === book.id ? { ...q, bookId: null, source } : q);
-    if ((own && !store.set('quotes', kept)) || !store.remove('books', book.id)) return fail('That could not be removed just now. Try once more.');
+    if ((own && !store.set('quotes', kept)) || !store.remove('books', book.id)) return fail('That didn’t work. Try again.');
     settled = true;
     s.close();
-    toast('Taken off your shelf');
+    toast('Book removed');
   }
 
   const quotes = h('div', {});
@@ -730,16 +730,16 @@ function form(book, from, unsaved = false) {
     const own = store.get().quotes.filter(q => q.bookId === book.id).reverse();
     quotes.replaceChildren(own.length
       ? h('ul', { role: 'list' }, own.map((q, i) => dress(h('li', {}, h('blockquote', {}, text(q.text)), text(q.note) && h('p', {}, q.note)), 'slip', { seed: 1 + i % 3, step: 8 })))
-      : h('p', { class: 'dim' }, 'No lines saved from this one yet.'));
+      : h('p', { class: 'dim' }, 'No quotes from this one yet.'));
   };
   const card = dress(h('div', { class: 'book-card' },
     h('div', { class: book ? 'book-top' : null }, face, h('div', {}, h('div', { class: 'book-title-box' }, h('label', {}, 'Title', title), known), h('label', {}, 'Author', author))),
     notice, state, leaves, dateBox, h('label', {}, 'Your thoughts', thoughts)), libraryCard, { key: 'books:card', seed: 1 + (book ? hash(book.id) % 3 : 0), step: 12 });
   const body = h('form', { class: 'book-form', novalidate: true, onsubmit: save }, card,
-    book && h('section', { class: 'book-quotes' }, h('h3', {}, 'Lines you kept'), quotes,
+    book && h('section', { class: 'book-quotes' }, h('h3', {}, 'Your quotes'), quotes,
       h('button', { type: 'button', class: 'btn soft', onclick: () => openQuote({ bookId: book.id }) }, 'Add a quote')),
     book && h('button', { type: 'button', class: 'book-remove', onclick: remove }, 'Remove this book'),
-    h('div', { class: 'book-save' }, h('hr', {}), problem, h('button', { type: 'submit', class: 'btn' }, book ? 'Save' : 'Put it on my shelf')));
+    h('div', { class: 'book-save' }, h('hr', {}), problem, h('button', { type: 'submit', class: 'btn' }, book ? 'Save' : 'Add to my shelf')));
 
   let unsub = null;
   if (book) { listQuotes(); unsub = store.subscribe(listQuotes); }
@@ -749,7 +749,7 @@ function form(book, from, unsaved = false) {
     if (face && face.firstChild) face.firstChild.width = 0;
     if (!document.querySelector('.book-form')) forget('own:books:');
     if (settled || (!unsaved && JSON.stringify(d) === was)) return;
-    if (!await ask('Close without saving?', 'What you just wrote has not been saved yet.', 'Let it go')) form(book, d, true);
+    if (!await ask('Close without saving?', 'What you just wrote isn’t saved yet.', 'Don’t save')) form(book, d, true);
   } });
   if (!book && !d.title) title.focus({ preventScroll: true });
 }

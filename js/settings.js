@@ -111,8 +111,8 @@ const lift = (name, seed) => spot(name, 46, { seed, cls: 'set-spot' });
 /** Parses a backup, or throws an Error whose message can be shown to her. */
 function readBackup(text) {
   let d;
-  try { d = JSON.parse(text); } catch (e) { throw new Error('That does not look like a Willow backup, or part of it is missing. Nothing was changed.'); }
-  if (!d || !Array.isArray(d.books) || !Array.isArray(d.quotes)) throw new Error('That is not a Willow backup. Nothing was changed.');
+  try { d = JSON.parse(text); } catch (e) { throw new Error('This isn’t a Willow backup, or part of it is missing. Nothing changed.'); }
+  if (!d || !Array.isArray(d.books) || !Array.isArray(d.quotes)) throw new Error('This isn’t a Willow backup. Nothing changed.');
   return d;
 }
 
@@ -120,10 +120,10 @@ function textSheet(text) {
   const box = h('textarea', { class: 'set-text', readonly: true, value: text, 'aria-label': 'Your backup as text' });
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); toast('Copied'); }
-    catch (e) { box.focus(); box.setSelectionRange(0, text.length); toast('It is selected. Tap Copy to take it with you.'); }
+    catch (e) { box.focus(); box.setSelectionRange(0, text.length); toast('It’s selected. Tap Copy.'); }
   };
   sheet({ title: 'Your backup as text', body: [
-    h('p', { class: 'dim' }, 'Copy all of it and paste it somewhere safe, like a note to yourself.'),
+    h('p', { class: 'dim' }, 'Copy all of it and save it somewhere, like in your notes.'),
     box, h('button', { class: 'btn', onclick: copy }, 'Copy it all')] });
 }
 
@@ -156,7 +156,7 @@ export function openSettings() {
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       backedUp();
-      toast('Look for the backup in your downloads');
+      toast('The backup is in your downloads');
     } else textSheet(text);
   }
 
@@ -168,11 +168,11 @@ export function openSettings() {
     let next;
     try { next = readBackup(text); } catch (e) { return fail(e.message); }
     const now = store.isLocked() ? 'the saved data Willow could not read' : `the ${holds(store.get())} here now`;
-    if (!await ask('Replace what is here?', `This backup holds ${holds(next)}. It will take the place of ${now}. This cannot be undone.`, 'Replace')) return;
+    if (!await ask('Replace what is here?', `This backup holds ${holds(next)}. It will replace ${now}. You can’t undo this.`, 'Replace')) return;
     try { store.importText(text); }
     catch (e) {
       console.error(e);
-      return fail(e.message === 'Could not save' ? 'There was no room to save the backup. Nothing was changed.' : 'Willow could not read that backup. Nothing was changed.');
+      return fail(e.message === 'Could not save' ? 'There isn’t enough space for this backup. Nothing changed.' : 'That backup didn’t work. Nothing changed.');
     }
     main.close();
     toast('Your backup is restored.');
@@ -183,7 +183,7 @@ export function openSettings() {
     picker.value = '';
     if (!file) return;
     let text;
-    try { text = await file.text(); } catch (e) { return fail('That file could not be opened. Try choosing it again.'); }
+    try { text = await file.text(); } catch (e) { return fail('That file didn’t open. Try again.'); }
     restore(text);
   } });
   const pasted = h('textarea', { class: 'set-text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
@@ -199,21 +199,21 @@ export function openSettings() {
 
   const main = sheet({ title: 'Settings', onClose: () => { forget('set:'); forget('own:set:'); }, body: h('div', { class: 'set-body' },
     locked && dress(h('section', { class: 'set-card set-warn' },
-      h('h3', {}, 'Your saved data needs a look'),
-      h('p', {}, 'Willow could not read what is saved on this phone, so it is leaving it untouched and nothing new can be saved. Back it up first, then restore an earlier backup.')), 'panel', { seed: 3 }),
+      h('h3', {}, 'Something is wrong with your saved books'),
+      h('p', {}, 'The app can’t read what’s saved on this phone, so nothing new can be saved right now. Make a backup first, then restore an older one.')), 'panel', { seed: 3 }),
 
     !standalone() && dress(h('section', { class: 'set-card' },
-      h('h3', {}, 'Plant Willow on your Home Screen'),
-      h('p', {}, 'Do this before you add any books. The Home Screen app keeps its own shelf, so books added here in the browser will not follow you there.'),
+      h('h3', {}, 'Add Willow to your Home Screen'),
+      h('p', {}, 'Do this before you add any books. Books you add here in Safari won’t show up in the app.'),
       h('ol', { class: 'set-steps' },
         step(1, 'Open this page in Safari and tap ', h('span', { class: 'set-key' }, sign('share'), h('b', {}, 'Share')), '. It may be behind the three dots.'),
         step(2, 'Scroll down and choose ', h('span', { class: 'set-key' }, sign('plus'), h('b', {}, 'Add to Home Screen')), '.'),
         step(3, 'Tap ', h('b', {}, 'Add'), ', then open Willow from its new icon.', h('img', { class: 'set-new', src: 'icons/icon-180.png', alt: '', width: 58, height: 58 }))),
-      store.get().books.length + store.get().quotes.length > 0 && h('p', { class: 'dim' }, 'Already added some here? Back up below, then restore that file in the Home Screen app.')), 'panel', { seed: 2 }),
+      store.get().books.length + store.get().quotes.length > 0 && h('p', { class: 'dim' }, 'Already added some here? Make a backup below and restore it in the app.')), 'panel', { seed: 2 }),
 
     h('section', { class: 'set-part' },
       h('h3', {}, 'Back up'),
-      h('p', { class: 'dim' }, 'Keep a copy of your books, quotes and stars in Files, or send it to yourself.'),
+      h('p', { class: 'dim' }, 'Save a copy of your books and quotes, so you don’t lose them if you get a new phone.'),
       letter,
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: backUp }, 'Back up'),
@@ -222,7 +222,7 @@ export function openSettings() {
     h('hr', { class: 'sprig' }),
     h('section', { class: 'set-part' },
       lift('key', 2), h('h3', {}, 'Restore'),
-      h('p', { class: 'dim' }, 'Bring back an earlier backup. It replaces what is here, and Willow asks first.'),
+      h('p', { class: 'dim' }, 'Put back an older backup. It replaces what’s here now.'),
       error,
       h('button', { class: 'btn soft set-pick', onclick: () => picker.click() }, 'Choose a backup file'), picker,
       h('details', { class: 'set-paste' },
@@ -232,13 +232,13 @@ export function openSettings() {
 
     h('hr'),
     h('section', { class: 'set-part' },
-      h('label', { class: 'set-switch' }, h('span', {}, 'Look up unfamiliar books online'), lookup),
-      h('p', { class: 'dim', id: 'set-lookup' }, 'For books Willow does not know yet, it sends only the title and author to Open Library.')),
+      h('label', { class: 'set-switch' }, h('span', {}, 'Look up books online'), lookup),
+      h('p', { class: 'dim', id: 'set-lookup' }, 'If the app doesn’t know a book, it looks it up on Open Library. It only sends the title and author.')),
 
     h('hr', { class: 'sprig' }),
     h('section', { class: 'set-part' },
-      lift('candle', 3), h('h3', {}, 'Where your things live'),
-      h('p', { class: 'dim' }, 'Everything you add is kept on this phone, never on a server. Updates to Willow leave it alone, but deleting the app erases it, so back up now and then.')),
+      lift('candle', 3), h('h3', {}, 'Where everything is saved'),
+      h('p', { class: 'dim' }, 'Everything you add stays on your phone, so nobody else can see it. If you delete the app it’s gone, so make a backup sometimes.')),
     dress(h('div', { class: 'set-end', 'aria-hidden': 'true' }), endpaper, { key: 'set:end', seed: 5 })) });
   showLast();
 }

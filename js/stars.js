@@ -63,16 +63,16 @@ function authorOnShelf(title) {
 
 // How the stars speak of each mood. Every phrase must also read well inside a list.
 const NOTICED = {
-  slowburn: ['slow burns', 'couples who take 400 pages to kiss'], enemies: ['enemies who become lovers', 'people who claim to hate each other'],
-  gothic: ['gothic houses', 'houses nobody should live in'], magic: ['dark magic', 'magic that goes wrong'],
-  academia: ['dark academia', 'students with a body to hide'], ache: ['books that make you cry', 'sad endings'],
-  wit: ['funny women', 'good jokes at bad moments'], messy: ['messy women', 'women making bad decisions'],
-  tender: ['people being kind to each other', 'soft men'], myth: ['myths and fairy tales', 'Greek gods and similar problems'],
-  mystery: ['secrets', 'people hiding things'], dream: ['strange books', 'books that are hard to explain'],
+  slowburn: ['slow burns', 'people who take forever to kiss'], enemies: ['enemies who become lovers', 'people who hate each other at first'],
+  gothic: ['gothic houses', 'creepy old houses'], magic: ['dark magic', 'magic that goes wrong'],
+  academia: ['dark academia', 'students with secrets'], ache: ['books that make you cry', 'sad endings'],
+  wit: ['funny women', 'good jokes'], messy: ['messy women', 'women making bad decisions'],
+  tender: ['people being kind to each other', 'sweet characters'], myth: ['myths and fairy tales', 'gods and old stories'],
+  mystery: ['secrets', 'people hiding things'], dream: ['strange books', 'dreamy books'],
   family: ['found families', 'friends who become family'], epic: ['very long series', 'books with maps in them'],
-  fangs: ['vampires', 'men who are several hundred years old'], heat: ['spice', 'spicy chapters'],
+  fangs: ['vampires', 'very old, very handsome men'], heat: ['spice', 'spicy chapters'],
 };
-const OPENINGS = ['The stars noticed ', 'Your books have a lot of ', 'There is a pattern here: ', 'The stars went through your books and found '];
+const OPENINGS = ['The stars see ', 'Your books have a lot of ', 'You really like ', 'In your books there are '];
 /** Printers' quote marks, where the words are typed with straight ones. */
 const curly = t => t.replace(/"(.*?)"/g, '“$1”').replace(/'/g, '’');
 /** One line on what the stars saw in her books, or null when they saw nothing they know. */
@@ -401,7 +401,7 @@ function openForm() {
     .forEach(b => { if (!finished.some(t => norm(t) === norm(b.title))) finished.push(b.title); });
   finished.splice(12);
 
-  const input = h('input', { type: 'text', value: d.text, maxlength: 120, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', placeholder: 'A title you adored', oninput: () => { d.text = input.value; } });
+  const input = h('input', { type: 'text', value: d.text, maxlength: 120, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done', placeholder: 'A book you loved', oninput: () => { d.text = input.value; } });
   const chosen = h('ul', { class: 'star-chosen', 'aria-label': 'Chosen books' });
   const shelf = h('div', { class: 'star-chips' });
   const count = h('p', { class: 'dim star-count', role: 'status' });
@@ -420,7 +420,7 @@ function openForm() {
     chosen.replaceChildren(...d.loved.map((t, i) => dress(h('li', {}, pic('star', 22, i + 1), h('span', {}, t),
       h('button', { type: 'button', class: 'x', 'aria-label': `Take out ${t}`, onclick: () => { take(i); paint(); input.focus({ preventScroll: true }); } }, '×')), 'under', { seed: 1 + i % 3 })));
     [...shelf.children].forEach(b => mark(b, has(b.textContent)));
-    count.textContent = d.loved.length ? `${d.loved.length} of ${MAX} chosen` : 'One is enough. Five is the most.';
+    count.textContent = d.loved.length ? `${d.loved.length} of ${MAX} chosen` : 'You can pick up to five.';
   }
   shelf.append(...finished.map(t => h('button', { type: 'button', class: 'star-chip', onclick: () => {
     if (has(t)) take(d.loved.findIndex(x => norm(x) === norm(t))); else add(t);
@@ -483,7 +483,7 @@ function openForm() {
 function chartSection(box, chart, again) {
   if (!readable(chart)) {
     box.replaceChildren(dress(h('div', { class: 'star-plate on-paper' }, h('h2', {}, "Your reader's chart"),
-      h('p', { class: 'dim' }, curly("Pick a few books you loved and get a chart. It's astrology, so believe the parts you like.")),
+      h('p', { class: 'dim' }, curly("Pick a few books you love and see what the stars say about you.")),
       wheel(null)), PLATE, { key: 'stars:plate' }), h('button', { class: 'btn star-wide', onclick: openForm }, 'Draw my chart'));
     return;
   }
@@ -506,7 +506,7 @@ function chartSection(box, chart, again) {
     redrawn = false;
     wrong.removeAttribute('aria-disabled');
     wrong.textContent = 'The stars were wrong';
-    toast(ok ? APOLOGIES[(seed - 1) % APOLOGIES.length] : "That didn't save. The old chart stands for now.");
+    toast(ok ? APOLOGIES[(seed - 1) % APOLOGIES.length] : "That didn't save. You still have the old one.");
   } }, 'The stars were wrong');
   box.replaceChildren(
     dress(h('div', { class: 'star-result star-plate on-paper', tabindex: '-1' }, h('h2', {}, "Your reader's chart"), wheel(chart), saw ? h('p', { class: 'star-noticed' }, curly(saw)) : null), PLATE, { key: 'stars:plate' }),
@@ -609,7 +609,7 @@ function cardSection(box) {
     timer = setTimeout(() => { up = true; paint(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700);
   } }, 'Draw one more');
   const after = h('div', { class: 'star-after' });
-  const keep = () => { if (!store.set('card', shown)) toast("Your card is here, but it couldn't be saved."); };
+  const keep = () => { if (!store.set('card', shown)) toast("This card didn't save."); };
   function paint() {
     clearTimeout(timer);
     const card = shown && CARDS.find(x => x.id === shown.cardId);
@@ -617,9 +617,9 @@ function cardSection(box) {
       name.textContent = card.name;
       if (faceUp !== card.id) { faceUp = card.id; free(face); const art = cardSide(card); face.replaceChildren(art, art.matches('canvas') ? '' : name); }
       reading.replaceChildren(h('p', { class: 'star-says' }, curly(card.text)), dress(h('p', { class: 'star-prompt on-paper' }, h('small', {}, 'For your reading'), curly(card.prompt)), 'slip'));
-      after.replaceChildren(shown.redraws ? h('p', { class: 'dim star-small' }, 'That one is yours until tomorrow.') : again);
+      after.replaceChildren(shown.redraws ? h('p', { class: 'dim star-small' }, 'You get a new one tomorrow.') : again);
     } else {
-      reading.replaceChildren(h('p', { class: 'dim' }, shown ? 'Resting. Tap to see it again.' : 'One card a day. Tap to turn it over.'));
+      reading.replaceChildren(h('p', { class: 'dim' }, shown ? 'Tap to see it again.' : 'One card a day. Tap to turn it over.'));
       after.replaceChildren();
     }
     button.className = 'star-card' + (up ? ' up' : '');
@@ -635,9 +635,9 @@ function cardSection(box) {
 
 export function mount(el) {
   const cardBox = h('section', { class: 'star-day' }), chartBox = h('section', { class: 'star-chart' });
-  el.append(h('header', { class: 'star-head' }, pic('moon', 88, 1, 'star-moonlet'), h('h1', {}, 'The stars'), h('p', { class: 'dim' }, 'Astrology, but about books.')),
+  el.append(h('header', { class: 'star-head' }, pic('moon', 88, 1, 'star-moonlet'), h('h1', {}, 'The stars'), h('p', { class: 'dim' }, 'Your horoscope, but with books.')),
     cardBox, chartBox,
-    h('section', { class: 'star-next' }, h('h2', {}, 'What next?'), h('p', { class: 'dim' }, curly("You have plenty to read already. Here's another one.")),
+    h('section', { class: 'star-next' }, h('h2', {}, 'What next?'), h('p', { class: 'dim' }, curly("Not sure what to read? I can help.")),
       h('button', { class: 'btn star-wide', onclick: () => openRec() }, 'What should I read next?')));
   const card = cardSection(cardBox);
   let chart = store.get().chart;

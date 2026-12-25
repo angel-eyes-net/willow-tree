@@ -305,9 +305,9 @@ async function copy(q) {
   const text = `\u201c${words(q.text)}\u201d` + (o.title ? `\n${o.title}${o.author ? ', ' + o.author : ''}` : '');
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = legacyCopy(text); }
-  if (ok) return toast('Copied, ready to send to someone');
+  if (ok) return toast('Copied');
   const box = h('textarea', { class: 'quote-copybox', readonly: true, rows: '6', 'aria-label': 'Quote to copy', value: text });
-  sheet({ title: 'Copy it by hand', body: [h('p', { class: 'dim' }, 'Your phone would not let me copy this one. Press and hold the text to copy it yourself.'), box] });
+  sheet({ title: 'Copy it by hand', body: [h('p', { class: 'dim' }, 'Copying didn’t work. Press and hold the text to copy it.'), box] });
 }
 
 /** Sheet to add a quote, or edit one. openQuote({id}) edits, openQuote({bookId}) starts from a book. */
@@ -323,8 +323,8 @@ export function openQuote(arg) {
   if (draft) Object.assign(start, draft);
   let settled = false; // saved, deleted or let go
 
-  const text = h('textarea', { rows: '5', class: 'quote-field', placeholder: 'The line you underlined', autocapitalize: 'sentences', value: start.text });
-  const note = h('textarea', { rows: '2', class: 'quote-field quote-hand', placeholder: 'What you scribbled beside it', value: start.note });
+  const text = h('textarea', { rows: '5', class: 'quote-field', placeholder: 'Type the quote here', autocapitalize: 'sentences', value: start.text });
+  const note = h('textarea', { rows: '2', class: 'quote-field quote-hand', placeholder: 'What you thought about it', value: start.note });
   const source = h('input', { type: 'text', placeholder: 'A film, a script, a friend', autocomplete: 'off', value: start.source });
   const pick = h('select', {}, h('option', { value: '' }, 'Somewhere else'), books.map(b => h('option', { value: b.id }, words(b.title) || 'Untitled')));
   pick.value = start.book;
@@ -340,7 +340,7 @@ export function openQuote(arg) {
     e.preventDefault();
     const line = text.value.trim();
     if (!line) {
-      wrong.textContent = 'Write the line down first, even just a few words of it.';
+      wrong.textContent = 'Type the quote first.';
       text.setAttribute('aria-invalid', 'true');
       text.setAttribute('aria-describedby', 'quote-wrong');
       text.focus();
@@ -350,14 +350,14 @@ export function openQuote(arg) {
     const book = store.get().books.find(b => b.id === pick.value);
     const item = { text: line, note: note.value.trim(), bookId: book ? book.id : null, source: book ? words(book.title) : source.value.trim() };
     const ok = old ? store.update('quotes', old.id, item) : store.add('quotes', item);
-    if (!ok) return toast('I could not save that. Your words are still here, so try again.');
+    if (!ok) return toast('That didn’t save. What you wrote is still here, so try again.');
     settled = true;
     s.close();
     toast(old ? 'Changed' : 'Quote saved');
   };
   const remove = async () => {
-    if (!await ask('Delete this quote?', 'The quote and your note beside it will be gone for good.', 'Delete')) return;
-    if (!store.remove('quotes', old.id)) return toast('I could not delete that just now');
+    if (!await ask('Delete this quote?', 'Your note about it will be deleted too.', 'Delete')) return;
+    if (!store.remove('quotes', old.id)) return toast('That didn’t work. Try again.');
     settled = true;
     s.close();
     toast('Quote deleted');
@@ -368,7 +368,7 @@ export function openQuote(arg) {
     onClose: async () => {
       const now = { text: text.value, note: note.value, source: source.value, book: pick.value };
       if (settled || JSON.stringify(now) === was) return;
-      if (!await ask('Close without saving?', 'What you just wrote has not been saved yet.', 'Let it go')) openQuote({ id, bookId, draft: now });
+      if (!await ask('Close without saving?', 'What you just wrote isn’t saved yet.', 'Don’t save')) openQuote({ id, bookId, draft: now });
     },
     body: h('form', { class: 'quote-form', novalidate: true, onsubmit: save },
       h('label', {}, 'The quote', text), wrong,
@@ -376,7 +376,7 @@ export function openQuote(arg) {
       other,
       h('label', {}, 'Your margin note (optional)', note),
       h('div', { class: 'row' },
-        h('button', { class: 'btn', type: 'submit' }, old ? 'Save changes' : 'Keep it'),
+        h('button', { class: 'btn', type: 'submit' }, old ? 'Save changes' : 'Save quote'),
         old ? h('button', { class: 'btn danger', type: 'button', onclick: remove }, 'Delete') : null)),
   });
 }
@@ -536,7 +536,7 @@ function surprise(list) {
     const box = place.closest('.sheet'); if (box) box.scrollTop = 0;
   };
   draw();
-  sheet({ title: 'A line you loved', onClose: () => { fit.disconnect(); letGo(); }, body: [place, h('div', { class: 'row quote-center' },
+  sheet({ title: 'A quote you saved', onClose: () => { fit.disconnect(); letGo(); }, body: [place, h('div', { class: 'row quote-center' },
     list.length > 1 ? h('button', { class: 'btn', onclick: draw }, 'Another') : null,
     h('button', { class: 'btn soft', onclick: () => copy(shown) }, 'Copy'))] });
 }
@@ -552,10 +552,10 @@ function emptyPage() {
   return h('div', { class: 'quote-empty' },
     onPaper(h('div', { class: 'quote-scrap on-paper quote-look-0 quote-tilt-0' },
       h('div', { class: 'quote-page quote-noted quote-beside' },
-        h('p', { class: 'quote-text' }, h('span', { class: 'quote-ink' }, 'The line that made you stop, put the book down and stare at the ceiling goes here.')),
+        h('p', { class: 'quote-text' }, h('span', { class: 'quote-ink' }, 'A quote you like goes here.')),
         h('p', { class: 'quote-note' }, 'and your thoughts go here!'),
         h('footer', { class: 'quote-from' }, 'the book it came from'))), { n: 5, look: 0, mark: 'gold', extra: 'tape', arrow: true }),
-    h('p', {}, 'Keep the lines you underline, with whatever you scribbled next to them.'),
+    h('p', {}, 'Save your favorite quotes here, with your own notes next to them.'),
     h('button', { class: 'btn', onclick: () => openQuote() }, 'Add your first quote'));
 }
 
@@ -591,7 +591,7 @@ export function mount(el) {
       ...[...from].sort((a, b) => (a[0] === 'none') - (b[0] === 'none') || a[1].localeCompare(b[1])).map(([k, t]) => h('option', { value: k }, t)));
     filter.value = chosen;
     const list = visible();
-    count.textContent = all.length === 1 ? 'One line worth keeping' : `${all.length} lines worth keeping`;
+    count.textContent = all.length === 1 ? '1 quote' : `${all.length} quotes`;
     body.replaceChildren(all.length ? h('ul', { class: 'quote-list', role: 'list' }, list.map(card)) : emptyPage());
     wall.hang(body);
   }

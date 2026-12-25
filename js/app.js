@@ -41,6 +41,6 @@ document.addEventListener('visibilitychange', () => {
   else if (asleep && Date.now() - asleep > 2 * 36e5 && !document.querySelector('.shade')) location.reload();
 });
 
-if (store.isLocked()) toast('Your saved data needs a look. Open settings to back it up.');
+if (store.isLocked()) toast('Something is wrong with your saved books. Open settings to make a backup.');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
