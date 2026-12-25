@@ -208,7 +208,7 @@ test('the real list is well formed and quick', async t => {
   const list = /`([\s\S]*)`/.exec(text)[1];
   const { find, suggest, CODES } = await open({ list });
   const lines = list.split('\n').filter(Boolean);
-  for (const l of lines) assert.match(l, new RegExp(`^[^|]+\\|[^|]+\\|[${Object.keys(CODES).join('')}]+$`));
+  for (const l of lines) assert.match(l, new RegExp(`^[^|]+\\|[^|]+\\|[${Object.keys(CODES).join('')}]{0,5}$`)); // no mood is fine: Atomic Habits has none
   const [title, author] = lines[lines.length - 1].split('|');
   const t0 = performance.now();
   for (let i = 0; i < 20; i++) { await suggest('dark ro'); await find('nothing like this one', 'nobody'); }
