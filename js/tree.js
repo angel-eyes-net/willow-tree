@@ -129,8 +129,12 @@ let greeted = doneIds(); // finished books whose leaf has already opened on scre
 let kept = null;         // the finished picture, { key, scene }, so coming home is instant
 const OVER = 28;         // the picture runs on beneath the torn edge of the tab bar
 
-export function mount(el) {
-  let timer = 0, waiting = 0, next = null, nextKey = '', first = null, gone = false;
+let done1; const wet = new Promise(ok => { done1 = ok; });
+/** Resolves when the picture has been painted for the first time. */
+export const painted = () => wet;
+
+export function mount(el, { shown, change }) {
+  let timer = 0, waiting = 0, next = null, nextKey = '', first = null;
   const art = h('div', { class: 'tree-art' });
   const count = h('div', { class: 'tree-count' });
   const flyHint = h('span', { class: 'tree-hint' }), body = h('i', {});
@@ -183,6 +187,7 @@ export function mount(el) {
   /** Open new leaves once the picture is there and any sheet has been put away, so she sees it happen. */
   function unfurl() {
     clearTimeout(timer);
+    if (!shown()) return; // when she comes home
     if (next || !kept || !store.get().books.some(b => b.status === 'finished' && !greeted.has(b.id))) { if (kept && !next) greeted = doneIds(); return; }
     if (!kept.scene.ready || kept.scene.busy || document.querySelector('.shade')) { timer = setTimeout(unfurl, 200); return; }
     timer = setTimeout(() => { greeted = doneIds(); kept.scene.open(); }, 350);
@@ -192,31 +197,32 @@ export function mount(el) {
   /** An iPhone short of memory may let go of a picture: paint it again. */
   function lost() { if (kept) { kept.scene.destroy(); kept = null; fit(); } }
 
+  /** Puts a picture on the page. It only moves while she is there to see it. */
+  const hang = s => { s.enter(art); if (!shown()) s.rest(); };
   /** Paint for the size of the screen, or bring back the picture we have. */
   function fit() {
-    if (gone) return;
     const z = size(); if (!z) return;
     if (next && nextKey === z.key) return;
     if (next) { next.destroy(); next = null; if (kept.key === z.key) kept.scene.el.style.transform = ''; }
-    if (kept && kept.key === z.key) { kept.scene.el.style.transform = ''; kept.scene.enter(art); kept.scene.onlost = lost; place(kept.scene, z); return; }
+    if (kept && kept.key === z.key) { kept.scene.el.style.transform = ''; hang(kept.scene); kept.scene.onlost = lost; place(kept.scene, z); return; }
     if (!kept) {
       // the wash first, then the slower work once it is on the screen
       if (first) toss(first);
       const f = first = sketch({ ...z, done: doneIds().size }); art.prepend(f.el); place(f, z);
       requestAnimationFrame(() => setTimeout(() => {
-        if (gone || first !== f) return;
-        first = null; kept = { key: z.key, scene: createScene(z, f) }; kept.scene.enter(art); kept.scene.onlost = lost; draw();
+        if (first !== f) return;
+        first = null; kept = { key: z.key, scene: createScene(z, f) }; kept.scene.onready = done1; hang(kept.scene); kept.scene.onlost = lost; draw();
       }));
       return;
     }
     const was = kept.scene, s = createScene({ ...z, done: doneIds().size });
-    nextKey = z.key; s.enter(art); place(s, z);
+    nextKey = z.key; hang(s); place(s, z);
     // turned or resized: the old picture stands in, stretched over the new one, until that is dry
-    if (was.el.parentNode !== art) { was.enter(art); art.prepend(s.el); }
+    if (was.el.parentNode !== art) { hang(was); art.prepend(s.el); }
     was.el.style.transform = `scale(${z.w / parseFloat(was.el.style.width)},${(z.h + OVER) / parseFloat(was.el.style.height)})`;
     next = s; draw(s);
     s.onready = () => {
-      if (gone || next !== s) return;
+      if (next !== s) return;
       next = null; kept = { key: z.key, scene: s }; was.el.style.transition = 'opacity .5s'; was.el.style.opacity = 0; setTimeout(() => was.destroy(), 550); draw();
     };
   }
@@ -239,7 +245,7 @@ export function mount(el) {
 
   note(); draw(null);
   fit(); if (kept) draw();
-  const stop = store.subscribe(() => { draw(); note(); });
+  store.subscribe(() => change(() => { draw(); note(); }));
   const watch = new ResizeObserver(() => {
     clearTimeout(waiting);
     const settled = () => { if (kept && document.querySelector('.shade')) { waiting = setTimeout(settled, 300); return; } fit(); };
@@ -248,14 +254,13 @@ export function mount(el) {
   watch.observe(scene);
   document.addEventListener('visibilitychange', note); // a new day may bring a new note
   document.addEventListener('visibilitychange', wake);
-  function wake() { if (!document.hidden && kept && !next) kept.scene.enter(art); }
-  return () => {
-    gone = true; stop(); watch.disconnect(); clearTimeout(timer); clearTimeout(waiting);
-    document.removeEventListener('visibilitychange', note); document.removeEventListener('visibilitychange', wake);
-    if (next) { next.destroy(); next = null; }
-    if (first) toss(first);
-    if (kept) kept.scene.leave(); // taken off the wall, not thrown away
+  function wake() { if (!document.hidden && kept && !next && shown()) kept.scene.enter(art); }
+  return {
+    come() { note(); if (kept) kept.scene.enter(art); unfurl(); },
+    rest() { clearTimeout(timer); if (kept) kept.scene.rest(); },
   };
 }
+/** Its sheet, laid out once unseen. */
+export const rehearsals = [() => { if (store.get().books.some(b => b.status !== 'want')) openList(); }];
 /** For tests: the picture on the wall. */
 export const peek = () => kept && kept.scene;

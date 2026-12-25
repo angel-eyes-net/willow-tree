@@ -4,7 +4,7 @@ import { store } from './store.js';
 import { h, sheet, ask, toast, today, hash } from './ui.js';
 import { openQuote } from './quotes.js';
 import { suggest } from './known.js';
-import { INK, C, LEAF, N, dice, mix, rgb, hex, clamp, ink, line as rule, wash, blob, poly, ring, hatch, blooms, sprig, tube, shape, edge, sheetOfPaper, layPaper, grain, canvas, picture, forget, dress, drawSpot } from './ink.js';
+import { INK, C, LEAF, N, dice, mix, rgb, hex, clamp, ink, line as rule, wash, blob, poly, ring, hatch, blooms, sprig, tube, shape, edge, sheetOfPaper, layPaper, grain, canvas, picture, dress, drawSpot, isCalm, isGliding } from './ink.js';
 
 const STATUS = [['reading', 'Reading'], ['finished', 'Finished'], ['want', 'Want to read']];
 const CLOTHS = 9;
@@ -28,11 +28,12 @@ const font = (size, slant) => `${slant ? 'italic ' : ''}400 ${size}px ${FACE}`;
 const TAU = Math.PI * 2;
 
 /** Resolves true if the book hand arrived only now, so measured things must be laid out again. */
+let lettered = '';
 function lettering(books) {
   if (!document.fonts || !document.fonts.load) return Promise.resolve(false);
-  const all = books.map(b => text(b.title) + text(b.author)).join('').slice(0, 9000) + 'a1';
+  const all = books.map(b => text(b.title) + text(b.author)).join('').slice(0, 9000) + 'a1'; if (all === lettered) return Promise.resolve(false);
   const need = [font(16), font(16, true)].filter(f => { try { return !document.fonts.check(f, all); } catch (e) { return false; } });
-  if (!need.length) return Promise.resolve(false);
+  if (!need.length) { lettered = all; return Promise.resolve(false); }
   return Promise.race([Promise.all(need.map(f => document.fonts.load(f, all))).then(() => { fits.clear(); return true; }), new Promise(d => setTimeout(d, 4000, false))]).catch(() => false);
 }
 
@@ -479,29 +480,38 @@ function furniture(plan, onclick, easel) {
 const group = (title, books, plan, easel) => books.length > 0 && h('section', { class: 'book-group' },
   h('h2', {}, title, ' ', h('span', { class: 'book-count' }, String(books.length))), furniture(plan(books), b => openBook(b.id), easel));
 
-const KEEP = 48e6; // bytes of finished paintings held for when she scrolls back
-/** Paints only what is near the screen, a few milliseconds at a time, and lets go of what she left longest ago. */
-function paintings() {
-  let jobs = new Map(), old = new Map(), frame = 0, clock = 0;
+const KEEP = 32e6; // bytes of finished paintings held for when she scrolls back
+/**
+ * Paints only what is near the screen, a few milliseconds at a time, and lets go of what she left longest ago. What she
+ * can see goes on while the page scrolls; the rest waits for calm. The first screenful is never let go of, so it is
+ * there whenever the page slides in, and while she is on another page it is all that is kept.
+ */
+function paintings(panel, shown) {
+  let jobs = new Map(), old = new Map(), frame = 0, later = 0, clock = 0;
   const free = j => { if (j.e) j.e.width = j.e.height = 0; j.e = j.run = null; j.done = false; j.el.replaceChildren(); };
-  const eye = new IntersectionObserver(L => {
-    for (const x of L) { const j = jobs.get(x.target); if (!j) continue; j.near = x.isIntersecting; j.left = j.near ? 0 : ++clock; if (!j.near && j.run) free(j); }
+  const spare = keep => {
     let held = 0; const done = [...jobs.values()].filter(j => j.done); for (const j of done) held += j.e.width * j.e.height * 4;
-    for (const j of done.filter(j => !j.near).sort((a, b) => a.left - b.left)) { if (held <= KEEP) break; held -= j.e.width * j.e.height * 4; free(j); }
-    if (!frame) frame = requestAnimationFrame(work);
-  }, { rootMargin: '700px 0px' });
-  const step = j => { try { return j.run.next().done; } catch (e) { console.error(e); return true; } }; // one bad shelf must not stop the rest
+    for (const j of done.filter(j => !j.top && (!j.near || !keep)).sort((a, b) => a.left - b.left)) { if (held <= keep) break; held -= j.e.width * j.e.height * 4; free(j); }
+  };
+  const eye = new IntersectionObserver(L => {
+    for (const x of L) { const j = jobs.get(x.target); if (!j) continue; j.near = x.isIntersecting; j.left = j.near ? 0 : ++clock; if (!j.near && !j.top && j.run) free(j); }
+    spare(shown() ? KEEP : 0); wake();
+  }, { root: panel, rootMargin: '700px 0px' });
+  const wake = () => { if (!frame && !later) frame = requestAnimationFrame(work); };
+  const doze = ms => { later = setTimeout(() => { later = 0; wake(); }, ms); };
+  const step = j => { // one more stroke. True when it hangs on the wall
+    if (!j.run) { const [e, c] = canvas(j.t.w, j.t.h, dpr()); j.e = e; j.c = c; j.run = j.t.draw(c, dice(hash(j.t.key))); }
+    let v; try { v = j.run.next(); } catch (e) { console.error(e); v = { done: true }; } // one bad shelf must not stop the rest
+    if (v.done) { grain(j.c, .9); j.done = true; j.run = null; j.el.append(j.e); } return v.done;
+  };
   function work() {
-    frame = 0;
-    const list = [...jobs.values()].filter(j => j.near && !j.done).map(j => { const b = j.el.getBoundingClientRect(); return [Math.max(0, b.top - innerHeight, -b.bottom), b.top, j]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    frame = 0; const here = shown();
+    const list = [...jobs.values()].filter(j => !j.done && (here ? j.near : j.top)).map(j => { const b = j.el.getBoundingClientRect(); return [Math.max(0, b.top - innerHeight, -b.bottom), b.top, j]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     if (!list.length) return;
-    const until = performance.now() + (list[0][0] ? 6 : 22); // hurry only for what she can see
-    for (const [, , j] of list) {
-      if (!j.run) { const [e, c] = canvas(j.t.w, j.t.h, dpr()); j.e = e; j.c = c; j.run = j.t.draw(c, dice(hash(j.t.key))); }
-      while (performance.now() < until) if (step(j)) { grain(j.c, .9); j.done = true; j.run = null; j.el.append(j.e); break; }
-      if (performance.now() >= until) break;
-    }
-    frame = requestAnimationFrame(work);
+    const seen = here && !list[0][0]; if (isGliding() || !seen && !isCalm()) return doze(80);
+    const until = performance.now() + (seen ? 9 : 6);
+    for (const [, , j] of list) { while (performance.now() < until) if (step(j)) break; if (performance.now() >= until) break; }
+    if (seen) wake(); else doze(10);
   }
   return {
     begin() { eye.disconnect(); old = new Map([...jobs.values()].filter(j => j.done).map(j => [j.t.key, j])); for (const j of jobs.values()) if (!j.done) free(j); jobs = new Map(); },
@@ -510,19 +520,28 @@ function paintings() {
       if (kept) old.delete(t.key);
       jobs.set(el, { t, el, e: kept ? kept.e : null, c: null, run: null, done: !!kept, near: false }); return el;
     },
-    hang() { for (const j of old.values()) free(j); old.clear(); for (const el of jobs.keys()) eye.observe(el); },
-    clear() { cancelAnimationFrame(frame); eye.disconnect(); for (const j of jobs.values()) free(j); jobs.clear(); for (const e of cases.values()) e.width = 0; cases.clear(); fits.clear(); },
+    hang() {
+      for (const j of old.values()) free(j); old.clear(); const edge = panel.clientHeight - panel.scrollTop;
+      for (const j of jobs.values()) j.top = j.el.getBoundingClientRect().top < edge; for (const el of jobs.keys()) eye.observe(el); wake();
+    },
+    /** The first screenful, now. */
+    hurry() { for (const j of jobs.values()) if (j.top && !j.done) { j.el.classList.add('kept'); while (!step(j)); } },
+    wake, rest() { for (const j of jobs.values()) if (!j.top && !j.done) free(j); spare(0); },
   };
 }
 
 /* ---------- the tab ---------- */
-export function mount(el) {
+/** Fits the lettering of every spine ahead of time, a few books at a time. */
+export function* warm() { const { books } = store.get(); yield; lettering(books); yield; for (const b of books) if (b.status === 'finished') { measure(b); yield; } }
+/** Its sheets, laid out once unseen. */
+export const rehearsals = [() => addBook(), () => { const b = store.get().books.find(b => b.status === 'finished'); if (b) openBook(b.id); }, () => { suggest('').catch(() => {}); }]; // and the list of titles, fetched
+export function mount(el, { shown, change }) {
   const line = h('p', { class: 'dim' });
   const search = h('input', { type: 'search', 'aria-label': 'Search your books', placeholder: 'Find a title or an author', autocomplete: 'off', enterkeyhint: 'search', oninput: () => shelves() });
   const searchBox = h('div', { class: 'book-search', hidden: true }, search);
   searchBox.style.setProperty('--clear', `url(${picture('books:clear', 22, 22, (c, w, hh, r) => { ink(c, [[4, 4.6], [10, 10.4], [18, 17.6]], 2.2, '#5b4a35', .5, .3); ink(c, [[17.6, 4], [11.4, 10.8], [4.6, 18]], 1.9, '#5b4a35', .4, .6); })})`);
   const shelf = h('div', {});
-  const easel = paintings();
+  const easel = paintings(el.parentNode, shown);
 
   function shelves() {
     const all = store.get().books;
@@ -555,12 +574,15 @@ export function mount(el) {
   el.append(h('header', { class: 'book-head' }, h('h1', {}, 'Your books'),
     h('button', { type: 'button', class: 'btn', onclick: () => addBook() }, 'Add a book')), line, searchBox, shelf);
   render();
-  let here = true, was = shelf.clientWidth;
-  lettering(store.get().books).then(late => { if (here && late) shelves(); });
+  let was = shelf.clientWidth;
+  lettering(store.get().books).then(late => { if (late) shelves(); });
   const turn = new ResizeObserver(() => { if (shelf.clientWidth !== was) { was = shelf.clientWidth; shelves(); } });
   turn.observe(shelf);
-  const unsub = store.subscribe(render);
-  return () => { here = false; unsub(); turn.disconnect(); easel.clear(); };
+  store.subscribe(() => change(render));
+  return {
+    hurry: easel.hurry, come: easel.wake,
+    rest() { easel.rest(); if (search.value) { search.value = ''; change(render); } }, // she comes back to all of them
+  };
 }
 
 const welcome = (wide, easel) => h('section', { class: 'book-welcome' },
@@ -767,7 +789,6 @@ function form(book, from, unsaved = false) {
     letGo();
     if (unsub) unsub();
     if (face && face.firstChild) face.firstChild.width = 0;
-    if (!document.querySelector('.book-form')) forget('own:books:');
     if (settled || (!unsaved && JSON.stringify(d) === was)) return;
     if (!await ask('Close without saving?', 'What you just wrote isn’t saved yet.', 'Don’t save')) form(book, d, true);
   } });

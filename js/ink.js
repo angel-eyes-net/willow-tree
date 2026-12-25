@@ -368,6 +368,49 @@ export function drawSpot(c, name, x, y, size, { seed = 1, a = 0, flip = false } 
   c.save(); c.translate(x + size / 2, y + size / 2); c.rotate(a); c.scale(flip ? -size / 100 : size / 100, size / 100); c.translate(-50, -50); DRAW[name](c, dice(seed * 977 + name.length)); c.restore();
 }
 
+/* ---------- when to paint ---------- */
+// Painting takes the page's only pair of hands. Whatever can wait does so until no finger is down and nothing has
+// scrolled, slid or opened for a moment, and then goes on a few milliseconds at a time.
+const QUIET = 300, clock = () => performance.now(), queue = [];
+let fingers = 0, touchedAt = 0, quietAt = 0, slideEnd = 0, pending = 0;
+/** Something is moving on the page, for ms more: nothing that can wait should begin. */
+export const stir = (ms = 0) => { quietAt = max(quietAt, clock() + ms + QUIET); };
+/** A slide or an opening sheet, for ms more: now nothing at all is painted. */
+export const gliding = ms => { slideEnd = max(slideEnd, clock() + ms); stir(ms); };
+export const isGliding = () => clock() < slideEnd;
+export const isCalm = () => clock() >= quietAt && !(fingers && clock() - touchedAt < 1500); // the end of a touch can go missing
+if (typeof document !== 'undefined') {
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(t, e => { fingers = e.touches.length; touchedAt = clock(); stir(); }, { capture: true, passive: true });
+  for (const t of ['scroll', 'wheel', 'input']) document.addEventListener(t, () => stir(), { capture: true, passive: true });
+}
+function sitting() {
+  pending = 0; if (!isCalm()) return again(clamp(quietAt - clock(), 40, 400));
+  for (const start = clock(); queue.length && clock() - start < 6;) {
+    const j = queue[0]; let over = true; try { over = j.go(); } catch (e) { console.error(e); }
+    if (over && queue.includes(j)) queue.splice(queue.indexOf(j), 1); if (j.alone) break;
+  }
+  if (queue.length) again(8);
+}
+const again = ms => { pending = pending || setTimeout(sitting, ms); };
+/** Resolves once all is calm: await it before painting something ahead of time. */
+export const calmNow = () => new Promise(ok => { queue.push({ alone: true, go: () => { ok(); return true; } }); again(0); });
+/** Works through a generator whenever it is calm, a few milliseconds at a time. Returns a function that calls it off. */
+export function unhurried(g) {
+  const j = { go: () => g.next().done }; queue.push(j); again(0);
+  return () => { const i = queue.indexOf(j); if (i >= 0) queue.splice(i, 1); };
+}
+/** Something she may be looking at: while urgent() says so it goes on whatever she does, only not during a slide. */
+export function patient(g, urgent) {
+  let over = false, t = 0; const step = () => { try { over = g.next().done; } catch (e) { console.error(e); over = true; } return over; };
+  const go = () => { const now = urgent(); if (isGliding() || !now && !isCalm()) { t = setTimeout(go, 80); return; } for (const start = clock(); clock() - start < 7;) if (step()) return; t = setTimeout(go, 9); };
+  t = setTimeout(go, 9);
+  return { finish() { clearTimeout(t); while (!over) step(); }, stop() { clearTimeout(t); over = true; g.return(); } };
+}
+/** The same as a promise, for a list of things to do one after the other. */
+export const inPeace = g => new Promise(ok => { unhurried((function* () { try { yield* g; } finally { ok(); } })()); });
+/** Runs a generator to its end at once. */
+export const drain = g => { let v; do v = g.next(); while (!v.done); return v.value; };
+
 /* ---------- finished pictures, kept and shared ---------- */
 const kept = new Map(), heavy = new Map(); // addresses, and the bytes of the big ones, least lately used first
 const ROOM = 24e6;
@@ -387,39 +430,49 @@ export function canvas(w, h, q = ratio(w, h)) {
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
 /**
  * A canvas as a PNG file, not compressed. Squeezing it was nine tenths of the wait whenever a sheet opened in
- * Safari, and paper grain hardly shrinks anyway.
+ * Safari, and paper grain hardly shrinks anyway. It rests now and then, for whoever is not in a hurry.
  */
-function png(e, c) {
-  const w = e.width, h = e.height, D = c.getImageData(0, 0, w, h).data, row = w * 4 + 1, raw = row * h, blocks = Math.ceil(raw / 65535), size = 2 + blocks * 5 + raw + 4;
+function* png(e, c) {
+  const w = e.width, h = e.height, D = c.getImageData(0, 0, w, h).data; yield;
+  const row = w * 4 + 1, raw = row * h, blocks = ceil(raw / 65535), size = 2 + blocks * 5 + raw + 4, REST = 262144;
   const out = new Uint8Array(33 + 12 + size + 12), v = new DataView(out.buffer), lines = new Uint8Array(raw);
-  const chunk = (at, name, n) => { v.setUint32(at, n); for (let i = 0; i < 4; i++) out[at + 4 + i] = name.charCodeAt(i); let k = -1; for (let i = at + 4, z = at + 8 + n; i < z; i++) k = CRC[(k ^ out[i]) & 255] ^ (k >>> 8); v.setUint32(at + 8 + n, ~k); return at + 12 + n; };
+  const chunk = function* (at, name, n) { v.setUint32(at, n); for (let i = 0; i < 4; i++) out[at + 4 + i] = name.charCodeAt(i); let k = -1; for (let i = at + 4, z = at + 8 + n; i < z;) { for (const y = min(z, i + REST); i < y; i++) k = CRC[(k ^ out[i]) & 255] ^ (k >>> 8); if (i < z) yield; } v.setUint32(at + 8 + n, ~k); return at + 12 + n; };
   for (let y = 0; y < h; y++) lines.set(D.subarray(y * w * 4, (y + 1) * w * 4), y * row + 1); // each line begins with a 0: no filter
-  out.set([137, 80, 78, 71, 13, 10, 26, 10]); v.setUint32(16, w); v.setUint32(20, h); out[24] = 8; out[25] = 6; let at = chunk(8, 'IHDR', 13), p = at + 8;
+  yield;
+  out.set([137, 80, 78, 71, 13, 10, 26, 10]); v.setUint32(16, w); v.setUint32(20, h); out[24] = 8; out[25] = 6; let at = yield* chunk(8, 'IHDR', 13), p = at + 8;
   out[p++] = 0x78; out[p++] = 1;
   for (let i = 0; i < raw; i += 65535) { const n = min(65535, raw - i); out[p] = i + n === raw ? 1 : 0; v.setUint16(p + 1, n, true); v.setUint16(p + 3, ~n, true); out.set(lines.subarray(i, i + n), p + 5); p += 5 + n; }
-  let A = 1, B = 0; for (let i = 0; i < raw;) { for (const z = min(raw, i + 3800); i < z; i++) { A += lines[i]; B += A; } A %= 65521; B %= 65521; }
-  v.setUint32(p, (B << 16 | A) >>> 0); at = chunk(at, 'IDAT', size); chunk(at, 'IEND', 0);
+  yield;
+  let A = 1, B = 0, rest = REST; for (let i = 0; i < raw;) { for (const z = min(raw, i + 3800); i < z; i++) { A += lines[i]; B += A; } A %= 65521; B %= 65521; if (i > rest) { rest += REST; yield; } }
+  v.setUint32(p, (B << 16 | A) >>> 0); at = yield* chunk(at, 'IDAT', size); yield* chunk(at, 'IEND', 0);
   return out;
 }
-const NONE = 'data:,';
-/** Draws once per key and size, then hands back the same blob address. draw(c, w, h, r). The canvas is let go at once. */
-export function picture(key, w, h, draw, seed = 1) {
-  const id = `${key}|${w}x${h}|${seed}`; let k = kept.get(id);
+const NONE = 'data:,', idOf = (key, w, h, seed) => `${key}|${w}x${h}|${seed}`;
+/** The same as picture(), resting now and then. draw may be a generator too. */
+export function* pictureSlowly(key, w, h, draw, seed = 1) {
+  const id = idOf(key, w, h, seed); let k = kept.get(id);
   if (!k) try {
-    const [e, c] = canvas(w, h, ratio(w, h, 1.15e6)); draw(c, w, h, dice(seed * 7919 + w * 3 + h));
-    const file = png(e, c); k = URL.createObjectURL(new Blob([file], { type: 'image/png' })); e.width = e.height = 0; kept.set(id, k);
+    const [e, c] = canvas(w, h, ratio(w, h, 1.15e6)), g = draw(c, w, h, dice(seed * 7919 + w * 3 + h)); if (g && g.next) yield* g; yield;
+    const file = yield* png(e, c); e.width = e.height = 0; k = kept.get(id); if (k) return k; // somebody was quicker
+    k = URL.createObjectURL(new Blob([file], { type: 'image/png' })); kept.set(id, k);
     if (file.length > 4e5 && /^(ui|own):/.test(id)) { tidy(); heavy.set(id, file.length); }
   } catch (err) { console.error(err); return NONE; } // short of memory: an undrawn thing must not cost her the screen
   else if (heavy.has(id)) { const n = heavy.get(id); heavy.delete(id); heavy.set(id, n); }
   return k;
 }
+/** Draws once per key and size, then hands back the same blob address. draw(c, w, h, r). The canvas is let go at once. */
+export const picture = (key, w, h, draw, seed) => drain(pictureSlowly(key, w, h, draw, seed));
+/** Is it drawn already? */
+export const pictured = (key, w, h, seed = 1) => kept.has(idOf(key, w, h, seed));
 /** Forgets every picture whose key starts with prefix. Call it when a view with many pictures closes. */
 export function forget(prefix) { for (const [id, k] of kept) if (id.startsWith(prefix)) { URL.revokeObjectURL(k); kept.delete(id); heavy.delete(id); } }
 /** A small drawing as an element, hidden from screen readers. */
 export function spot(name, size = 64, { seed = 1, flip = false, cls = '' } = {}) {
   const e = document.createElement('span'); e.className = 'spot ' + cls; e.setAttribute('aria-hidden', 'true');
-  e.style.cssText = `width:${size}px;height:${size}px;background-image:url(${picture(`spot:${name}${flip ? 'f' : ''}`, size, size, c => { drawSpot(c, name, 0, 0, size, { seed, flip }); grain(c, .7); }, seed)})`; return e;
+  e.style.cssText = `width:${size}px;height:${size}px;background-image:url(${drain(spotSlowly(name, size, { seed, flip }))})`; return e;
 }
+/** Paints that drawing ahead of time. */
+export const spotSlowly = (name, size, { seed = 1, flip = false } = {}) => pictureSlowly(`spot:${name}${flip ? 'f' : ''}`, size, size, c => { drawSpot(c, name, 0, 0, size, { seed, flip }); grain(c, .7); }, seed);
 
 /* Backgrounds that fit their element. Each is (c, w, h, r, line) where line is the ink that shows on this ground. */
 function label(col, tones, o = {}) {
@@ -473,23 +526,46 @@ const dressed = new WeakMap();
 let watch = null;
 /** Painting takes a while: whatever is out of sight, and big sheets low on the screen, wait their turn as plain paper. */
 const BIG = 9e4, waiting = new Set();
-let turn = 0;
+let turn = 0, brush = null; // brush: the one being painted now, as { e, g }
+const below = e => e.getBoundingClientRect().top > innerHeight;
+/** What she can already see comes first, as soon as nothing slides. The rest waits for calm. */
 function nextSheet() {
-  turn = 0; const start = performance.now();
-  for (const e of waiting) { waiting.delete(e); if (e.isConnected) fit(e, true); if (performance.now() - start > 8) break; }
-  if (waiting.size && !turn) turn = setTimeout(nextSheet, 24);
+  turn = 0; if (isGliding()) { turn = setTimeout(nextSheet, 60); return; }
+  for (const start = clock(); clock() - start < 8;) {
+    if (!brush) {
+      let e = null; for (const x of waiting) { if (!x.isConnected) waiting.delete(x); else if (!x.closest('.aside,.panel[aria-hidden]') && !below(x)) { e = x; break; } }
+      if (!e) { if (!waiting.size) return; if (!isCalm()) { turn = setTimeout(nextSheet, 80); return; } [e] = waiting; }
+      waiting.delete(e); brush = { e, g: fitting(e, true) };
+    }
+    if (brush.g.next().done) brush = null;
+  }
+  if ((brush || waiting.size) && !turn) turn = setTimeout(nextSheet, 10);
 }
-function fit(e, now = false) {
+const fit = e => drain(fitting(e));
+/** A few small things may be painted the moment they appear. Once that adds up, the rest follow in their turn. */
+const ALLOWANCE = 30; let spent = 0, spentAt = 0;
+const tooMuch = area => { if (clock() - spentAt > 40) spent = 0; return spent > ALLOWANCE || area > BIG; };
+function* fitting(e, now = false) {
   const o = dressed.get(e); let w = e.offsetWidth, h = e.offsetHeight; if (!o || !w || !h) return;
   const s = o.step || (e.tagName === 'TEXTAREA' ? 24 : 4); w = max(s, round(w / s) * s); h = max(2, round(h / 2) * 2); if (s > 4) h = round(h / s) * s;
   const ln = (getComputedStyle(e).getPropertyValue('--line-ink') || INK).trim(), name = typeof o.art === 'function' ? o.art(e) : o.art, id = `${name}|${w}|${h}|${ln}|${o.seed}`;
   if (id === o.id) return;
-  if (!now && !o.id && e.getBoundingClientRect().top > innerHeight * (w * h > BIG ? .5 : 1)) { if (e.matches('.on-paper')) e.style.backgroundColor = 'var(--paper)'; waiting.add(e); turn = turn || setTimeout(nextSheet, 120); return; }
-  waiting.delete(e); e.style.backgroundColor = ''; o.id = id;
-  const lined = ['rule', 'rule-sprig', 'under', 'cross'].includes(name);
-  const art = picture((o.key || 'ui:') + name + (lined ? ln : ''), w, h, (c, a, b, r) => (o.draw || ART[name])(c, a, b, r, ln), o.seed);
+  const lined = ['rule', 'rule-sprig', 'under', 'cross'].includes(name), key = (o.key || 'ui:') + name + (lined ? ln : '');
+  if (!now && !o.id && !pictured(key, w, h, o.seed) && (e.closest('.aside,.panel[aria-hidden]') || tooMuch(w * h) || below(e))) { if (e.matches('.on-paper') || !lined && !e.closest('.sheet-page,.on-night')) e.style.backgroundColor = 'var(--paper)'; waiting.add(e); if (e.closest('.shade') && !below(e)) { clearTimeout(turn); turn = setTimeout(nextSheet, 0); } turn = turn || setTimeout(nextSheet, 120); return; }
+  waiting.delete(e); o.id = id; const start = clock(), had = pictured(key, w, h, o.seed);
+  const art = yield* pictureSlowly(key, w, h, (c, a, b, r) => (o.draw || ART[name])(c, a, b, r, ln), o.seed);
+  if (!now && !had) { spentAt = clock(); spent += spentAt - start; }
+  if (o.id !== id) return; // it changed meanwhile, and has been seen to
+  e.style.backgroundColor = '';
   if (art === NONE) { if (!lined && !e.matches('.on-night')) e.style.backgroundColor = 'var(--paper)'; } else e.style.backgroundImage = `url(${art})`;
 }
+/** Paints at once whatever inside box is on the screen and still waiting. */
+export function hurry(box) {
+  if (brush && box.contains(brush.e)) { drain(brush.g); brush = null; }
+  for (const e of [...waiting]) if (box.contains(e) && !below(e)) { waiting.delete(e); drain(fitting(e, true)); }
+}
+/** Is anything inside box still waiting for its paint? */
+export const unpainted = box => !!brush && box.contains(brush.e) || [...waiting].some(e => box.contains(e));
 /**
  * Paints an element's background to its real size, and again if that changes. art is a name in ART, or your own
  * (c, w, h, r, line) with a key. Same art, size and seed share one picture, so give few seeds (say 1 to 4) in long lists.
@@ -541,8 +617,16 @@ function focusFrame() {
   return `url(${e.toDataURL()})`;
 }
 const NIGHT = ramp([0, '#122b33'], [.25, '#18383f'], [.55, '#22494b'], [.78, '#2b5350'], [.92, '#4a5350'], [1, '#5a4d4f']);
-/** The dusk behind the inside screens, painted once on one still canvas. */
-export function ground(host) {
+let duskWork = null;
+/** The dusk behind the inside screens, painted once on one still canvas: when all is calm, or at once if now is set. */
+export function ground(host, now = false) {
+  if (!duskWork || !now) { // the size may have changed: begin again
+    if (duskWork) duskWork.stop(); const heard = duskWork ? duskWork.heard : [];
+    duskWork = patient((function* () { yield* duskGround(host); duskWork = null; heard.forEach(f => f()); })(), () => false); duskWork.heard = heard;
+  }
+  const job = duskWork, done = new Promise(ok => job.heard.push(ok)); if (now) job.finish(); return done;
+}
+function* duskGround(host) {
   const w = max(320, innerWidth), h = max(480, innerHeight), old = host.firstChild; if (old && +old.dataset.w === w && abs(old.dataset.h - h) < 130) return;
   const low = document.createElement('canvas'), f = min(1, Math.sqrt(4.2e5 / (w * h))), W = low.width = ceil(w * f), H = low.height = ceil(h * f), l = low.getContext('2d'), im = l.createImageData(W, H), D = im.data, r = dice(1911);
   const hill = x => h * .86 + (N(x * .5 + 60, 30) - .5) * 60, pool = [[.16, .3, 60], [.86, .2, 48], [.6, .58, 80], [.1, .74, 50], [.92, .7, 40]].map(b => [b[0] * w, b[1] * h, b[2]]);
@@ -553,15 +637,15 @@ export function ground(host) {
     if (b > 0) { const t = .13 + exp(-b * 120) * .13; R += (12 - R) * t; G += (34 - G) * t; B += (42 - B) * t; }
     for (const p of pool) { const dx = x - p[0], dy = y - p[1], d = Math.sqrt(dx * dx * .7 + dy * dy * 1.3) - p[2] * (m * 1.5 + (N(x * 1.9 + 33, y * 1.9) - .5) * .9); if (d < 0) { const t = .04 + exp(d / 2.6) * .11; R += (120 - R) * t; G += (156 - G) * t; B += (142 - B) * t; } else if (d < 6) v -= exp(-d / 1.8) * .12; }
     const q = y - hill(x) + (N(x * 9, 4) - .5) * 5; if (q > 0) { const t = clamp(.8 - q / 150) + exp(-q / 1.4) * .15; R += (20 - R) * t; G += (46 - G) * t; B += (50 - B) * t; }
-    v += (N(x * 2.6 + 9, y * 2.6) - .5) * .16 + (m - .5) * .14 - .07; D[k] = R * v; D[k + 1] = G * v; D[k + 2] = B * v; D[k + 3] = 255;
+    v += (N(x * 2.6 + 9, y * 2.6) - .5) * .16 + (m - .5) * .14 - .07; D[k] = R * v; D[k + 1] = G * v; D[k + 2] = B * v; D[k + 3] = 255; if (i === W - 1 && j % 24 === 23) yield;
   }
-  l.putImageData(im, 0, 0);
+  l.putImageData(im, 0, 0); yield;
   const [e, c] = canvas(w, h, min(2, devicePixelRatio || 1, Math.sqrt(2.4e6 / (w * h)))); e.dataset.w = w; e.dataset.h = h; c.drawImage(low, 0, 0, w, h); low.width = 0;
   c.fillStyle = 'rgba(246,234,196,.7)'; for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * r() * h * .42, s = r.in(.4, 1); blob(c, ring(x, y, s, s, 5, 0, r, .4)); c.fill(); }
   const S = [[.62, .05], [.66, .075], [.7, .06], [.68, .035], [.74, .105], [.8, .13], [.86, .118], [.9, .09], [.93, .055]].map(p => [p[0] * w, p[1] * h + 6]); S.forEach((p, i) => { if (i > 1 && i !== 4) ink(c, [S[i - 1], p], .4, 'rgba(246,234,196,.4)'); for (let k = 0; k < 4; k++) { const a = k * PI / 2 + .1; ink(c, [p, [p[0] + cos(a) * 3, p[1] + sin(a) * 3]], .9, 'rgba(250,238,204,.75)', 1, .05); } });
   // a little of the tree, hanging into the margins
-  for (const [x, l, d] of [[-4, .34, 1], [7, .2, 1], [17, .1, .6], [w + 3, .4, -1], [w - 8, .24, -1], [w - 17, .13, -.6], [w - 29, .06, -1]]) { const L = l * h * r.in(.9, 1.1); sprig(c, r, [[x, -8], [x + d * 5 + r.pm(3), L * .4], [x + d * 2, L * .75], [x + d * 7 + r.pm(4), L]], round(L / 7), 13, { col: () => LEAF(r.in(.12, .46)), line: '#10282a' }); }
-  grain(c, 1.2); if (old) { old.width = 0; old.remove(); } host.append(e);
+  for (const [x, l, d] of [[-4, .34, 1], [7, .2, 1], [17, .1, .6], [w + 3, .4, -1], [w - 8, .24, -1], [w - 17, .13, -.6], [w - 29, .06, -1]]) { const L = l * h * r.in(.9, 1.1); sprig(c, r, [[x, -8], [x + d * 5 + r.pm(3), L * .4], [x + d * 2, L * .75], [x + d * 7 + r.pm(4), L]], round(L / 7), 13, { col: () => LEAF(r.in(.12, .46)), line: '#10282a' }); yield; }
+  grain(c, 1.2); yield; if (old) { old.width = 0; old.remove(); } host.append(e);
 }
 const ICON = {
   tree(c, r) {

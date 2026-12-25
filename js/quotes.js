@@ -4,7 +4,7 @@
 import { store } from './store.js';
 import { h, sheet, ask, toast, hash } from './ui.js';
 import { aboveKeys } from './books.js';
-import { INK, C, LEAF, N, lerp, clamp, mix, rgb, ramp, dice, canvas, picture, spot, drawSpot, spline, pen, ink, line, blob, poly, wash, shape, ring, hatch, blooms, sprig, tube, layPaper, grain, frame } from './ink.js';
+import { INK, C, LEAF, N, lerp, clamp, mix, rgb, ramp, dice, canvas, spot, drawSpot, spline, pen, ink, line, blob, poly, wash, shape, ring, hatch, blooms, sprig, tube, layPaper, grain, frame, drain, patient, pictureSlowly, spotSlowly, isCalm, isGliding } from './ink.js';
 
 const { min, max, sin, cos, abs, hypot, exp, PI, sqrt, ceil, floor, round, atan2 } = Math;
 const LOOKS = 6;                 // which book it was torn from, see BOOKS and .quote-look-* in the CSS
@@ -42,7 +42,7 @@ function scrap(q) {
     h('div', { class: `quote-page${note ? ' quote-noted' : ''}${beside ? ' quote-beside' : ''}${extra === 'flower' || extra === 'doodle' ? ' quote-corner' : ''}` },
       h('blockquote', { class: 'quote-text' }, h('span', { class: 'quote-ink' }, text)),
       note ? h('p', { class: 'quote-note' }, h('span', { class: 'quote-sr' }, 'Your note: '), note) : null,
-      cite(origin(q)))), { n, look, mark: MARKS[(n >>> 5) % MARKS.length], extra: rare, run: text.length > 200, arrow: !!(n >>> 17 & 1) });
+      cite(origin(q)))), { n, look, mark: MARKS[(n >>> 5) % MARKS.length], extra: rare, run: text.length > 200, arrow: !!(n >>> 17 & 1), key: JSON.stringify([q.id, text, note, origin(q)]) });
 }
 
 /* ---------- the paper ---------- */
@@ -76,24 +76,25 @@ function side(r, a, b, torn) {
   return [core, skin];
 }
 
-function layPage(c, r, w, h, B, n, block) {
+function* layPage(c, r, w, h, B, n, block) {
   const j = () => r.pm(1.6), K = [[j(), j()], [w + j(), j()], [w + j(), h + j()], [j(), h + j()]];
   const S = B.edges.map((e, i) => side(r, K[i], K[(i + 1) % 4], e === 'torn')), core = S.flatMap(x => x[0]), skin = S.flatMap(x => x[1]);
   c.fillStyle = 'rgba(5,16,19,.12)';
   for (const [x, y] of [[.6, 1.2], [1.4, 3], [2.2, 5], [3, 7.4]]) { c.save(); c.translate(x, y); poly(c, core); c.fill(); c.restore(); }
   poly(c, core); c.fillStyle = '#f7f0d9'; c.fill();
   // fibres: the core frays into the air, and the skin lifts off it
-  S.forEach(([a, b], i) => {
-    if (B.edges[i] !== 'torn') return;
+  for (const [i, [a, b]] of S.entries()) {
+    if (B.edges[i] !== 'torn') continue;
     const q = [[0, -1], [1, 0], [0, 1], [-1, 0]][i];
     for (const [P, len, col, every] of [[a, 3.6, 'rgba(250,243,220,.7)', .7], [a, 2.4, 'rgba(176,156,116,.5)', .3], [b, 4, 'rgba(120,94,58,.34)', .5]]) {
       c.fillStyle = col; c.beginPath();
       for (const p of P) if (r() < every * max(0, N(p[0] * 2.2 + len * 30, p[1] * 2.2) - .3) * 2) { const m = len * r.in(.2, 1) * (r() < .06 ? 2.4 : 1), t = r.pm(4.5); pen(c, [p, [p[0] + q[0] * m * .6 + q[1] * t * .3, p[1] + q[1] * m * .6 + q[0] * t * .3], [p[0] + q[0] * m + q[1] * t, p[1] + q[1] * m + q[0] * t]], r.in(.25, .6), p[0], 1, .2); }
       c.fill();
     }
-  });
+    yield;
+  }
   c.save(); poly(c, skin); c.clip();
-  layPaper(c, -8, -8, w + 16, h + 16, B.tint, n % 9);
+  layPaper(c, -8, -8, w + 16, h + 16, B.tint, n % 9); yield;
   if (B.laid) {
     c.lineWidth = .5; const tilt = r.pm(2);
     c.strokeStyle = 'rgba(96,76,46,.085)'; c.beginPath(); for (let y = -4; y < h + 4; y += 2.3) { c.moveTo(-8, y); c.lineTo(w + 8, y + tilt); } c.stroke();
@@ -105,23 +106,23 @@ function layPage(c, r, w, h, B, n, block) {
     for (let y = r.in(20, 30), first = 0; y < h - 14; y += 21.5) { const x = 28 + first, to = r() < .14 ? w * r.in(.3, .75) : w - 30; let t = ''; while (x + c.measureText(t).width < to) t += word() + ' '; c.fillText(t, x, y, w - 26 - x); first = to < w - 30 ? 16 : 0; }
     c.restore();
   }
-  if (B.ruled && block.lines.length) {
+  yield; if (B.ruled && block.lines.length) {
     const lh = block.lh, y0 = block.lines[0].base + 5; c.save(); c.globalCompositeOperation = 'multiply';
     for (let y = y0 % lh; y < h - 6; y += lh) if (y > 22) line(c, r, [-4, y], [w + 4, y + r.pm(.7)], .9, 'rgba(84,122,140,.5)', .5, .25);
     for (const x of [15, 17.4]) line(c, r, [x, -4], [x + r.pm(1), h + 4], .8, 'rgba(186,72,76,.5)', .5, .2); c.restore();
   }
-  if (B.tone) for (let k = 0; k < 9; k++) { c.fillStyle = 'rgba(134,86,34,.055)'; const g = k * 2.6; c.beginPath(); c.rect(-9, -9, w + 18, h + 18); const I = []; for (let i = 0; i < 30; i++) { const t = i / 30 * 4, e = t | 0, f = t - e, p = lerp3(K[e], K[(e + 1) % 4], f), z = g + (N(i * 23 + k * 5, n % 99) - .5) * 12; I.push([clamp(p[0], z, w - z), clamp(p[1], z, h - z)]); } I.reverse().forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill('evenodd'); }
-  if (B.crease) { const y = h * r.in(.42, .6); wash(c, [[-9, y], [w * .5, y - 1], [w + 9, y + 1], [w + 9, y + 9], [w * .5, y + 6], [-9, y + 8]], [90, 100, 84], .12, 3, 1, r); line(c, r, [-6, y], [w + 6, y + r.pm(2)], .8, 'rgba(84,82,62,.4)', .8); line(c, r, [-6, y - 1.3], [w + 6, y - 1.3], 1, 'rgba(255,252,236,.7)', .8); }
+  yield; if (B.tone) for (let k = 0; k < 9; k++) { c.fillStyle = 'rgba(134,86,34,.055)'; const g = k * 2.6; c.beginPath(); c.rect(-9, -9, w + 18, h + 18); const I = []; for (let i = 0; i < 30; i++) { const t = i / 30 * 4, e = t | 0, f = t - e, p = lerp3(K[e], K[(e + 1) % 4], f), z = g + (N(i * 23 + k * 5, n % 99) - .5) * 12; I.push([clamp(p[0], z, w - z), clamp(p[1], z, h - z)]); } I.reverse().forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill('evenodd'); }
+  yield; if (B.crease) { const y = h * r.in(.42, .6); wash(c, [[-9, y], [w * .5, y - 1], [w + 9, y + 1], [w + 9, y + 9], [w * .5, y + 6], [-9, y + 8]], [90, 100, 84], .12, 3, 1, r); line(c, r, [-6, y], [w + 6, y + r.pm(2)], .8, 'rgba(84,82,62,.4)', .8); line(c, r, [-6, y - 1.3], [w + 6, y - 1.3], 1, 'rgba(255,252,236,.7)', .8); }
   if (B.border) { frame(c, r, 9, 9, w - 18, h - 18, { col: 'rgba(110,40,40,.72)', gap: 3.2, w1: 1, w2: .45 }); const x = w / 2; c.save(); c.translate(x, 11); for (const k of [-1, 1]) sprig(c, r, [[0, 2], [k * 9, -1], [k * 18, 2], [k * 27, 0]], 6, 7, { col: () => [120, 52, 48], line: '#5c2a28' }); shape(c, r, ring(0, 1.4, 2.8, 2.6, 7, 0, r, .15), C.brass, .8); c.restore(); }
-  if (B.marbled) marble(c, r, h, n);
+  yield; if (B.marbled) { marble(c, r, h, n); yield; }
   if (B.cup) { const x = w * r.in(.55, .8), y = h * r.in(.5, 1), R = 33, a = r() * 6; for (const [d, t, al] of [[0, 2.6, .2], [1.6, 1, .22], [-2.4, 5, .07]]) { const P = Array.from({ length: 24 }, (_, i) => { const g = a + i / 23 * r.in(5.5, 5.7), q = R + d + (N(i * 9, a * 30) - .5) * 2.4; return [x + cos(g) * q, y + sin(g) * q * .97]; }); ink(c, P, t, `rgba(120,72,30,${al})`, .3, .1); } }
-  // foxing, thickest where thumbs and damp got in
+  yield; // foxing, thickest where thumbs and damp got in
   for (let i = 0; i < B.fox; i++) {
     const out = r() < .75, x = out ? (r() < .5 ? r() * r() * 26 : w - r() * r() * 26) : r() * w, y = out ? r() * h : r() < .5 ? r() * 18 : h - r() * 18, z = r.in(.5, 1.5) * (r() < .15 ? 2.2 : 1);
     if (z > 1) wash(c, ring(x, y, z * 2.7, z * 2.3, 7, 0, r, .4), [176, 118, 58], .16, 2, 1, r);
     c.fillStyle = `rgba(132,78,34,${r.in(.18, .42)})`; blob(c, ring(x, y, z, z * .85, 6, r(), r, .4)); c.fill();
   }
-  c.restore();
+  c.restore(); yield;
   // the edge itself: ink where it was cut, only a shadow where it was torn
   S.forEach(([a, b], i) => {
     if (B.edges[i] === 'torn') { c.fillStyle = 'rgba(84,60,34,.55)'; c.beginPath(); for (let k = 0; k < b.length - 6;) { const m = floor(r.in(8, 40)); pen(c, b.slice(k, k + m), r.in(.5, 1.1), k, .3, .2); k += m + (r() < .4 ? 3 : 0); } pen(c, a, .5, 3, .6, .6); c.fill(); }
@@ -254,41 +255,60 @@ function measure(page, c) {
   const note = page.querySelector('.quote-note'), said = document.createRange(); if (note) said.selectNodeContents(note.lastChild); const b = note && said.getBoundingClientRect(); // her words, not the whole column
   return { lines, fs: parseFloat(st.fontSize), lh: parseFloat(st.lineHeight) || 30, note: b && { x: b.left - at.left, y: b.top - at.top, w: b.width, h: b.height } };
 }
-function paint(el) {
+/** Paints the page behind a scrap, resting between strokes. It is hung when finished. */
+function* paint(el) {
   const o = papers.get(el), page = el.querySelector('.quote-page'), w = page.offsetWidth, h = page.offsetHeight; if (!o || !w) return;
   const W = w + PAD * 2, H = h + PAD * 2, [cv, c] = canvas(W, H, min(devicePixelRatio || 1, 2.5, sqrt(2.2e6 / (W * H)))), r = dice(o.n | 0), B = BOOKS[o.look];
-  el.style.transform = 'none'; const block = measure(page, c); el.style.transform = ''; // measured flat, shown tilted
-  c.translate(PAD, PAD); layPage(c, r, w, h, B, o.n, block); markUp(c, r, o, block, w);
-  if (block.note) pointer(c, r, o, block, block.note, page.classList.contains('quote-beside') && innerWidth > 359); // see the narrow rule in the CSS
-  if (KEPT[o.extra]) KEPT[o.extra](c, r, w, h, o.n); grain(c, .85);
-  drop(el); cv.className = 'quote-art'; el.prepend(cv); el.classList.add('quote-drawn');
+  try {
+    el.style.transform = 'none'; const block = measure(page, c), narrow = innerWidth <= 359; el.style.transform = ''; // measured flat, shown tilted
+    c.translate(PAD, PAD); yield* layPage(c, r, w, h, B, o.n, block); yield; markUp(c, r, o, block, w); yield;
+    if (block.note) pointer(c, r, o, block, block.note, page.classList.contains('quote-beside') && !narrow); // see the narrow rule in the CSS
+    if (KEPT[o.extra]) KEPT[o.extra](c, r, w, h, o.n); yield; grain(c, .85); hang(el, cv, w + 'x' + h);
+  } finally { if (!cv.parentNode) cv.width = cv.height = 0; }
 }
+function hang(el, cv, at) { drop(el); cv.className = 'quote-art'; cv.dataset.at = at; el.prepend(cv); el.classList.add('quote-drawn'); }
 function drop(el) { const old = el.querySelector('.quote-art'); if (old) { old.width = old.height = 0; old.remove(); } el.classList.remove('quote-drawn'); }
 
-const KEEP = 40e6; // bytes of painted scraps held for when she scrolls back
-/** Paints scraps as they come near the screen, and lets go of those she left longest ago. */
-function gallery() {
-  let near = new Set(), queue = [], ticking = 0, seen = null, width = 0, gone = false;
+const KEEP = 30e6; // bytes of painted scraps held for when she scrolls back
+/**
+ * Paints scraps as they come near the screen, and lets go of those she left longest ago. What she can see goes on while
+ * the page scrolls; the rest waits for calm. The first screenful is always kept, so it is there whenever the page
+ * slides in, and while she is on another page it is all that is kept.
+ */
+function gallery(panel, shown) {
+  let near = new Set(), top = new Set(), ticking = 0, later = 0, seen = null, width = 0, now = null; // now: the one being painted, { e, g }
   const away = new Set(); // painted, but no longer near: the longest gone come first
-  const spare = () => { const size = e => { const a = e.querySelector('.quote-art'); return a ? a.width * a.height * 4 : 0; }; let held = 0; for (const e of away) held += size(e); for (const e of away) { if (held <= KEEP) break; held -= size(e); away.delete(e); drop(e); } };
+  const art = e => e.querySelector('.quote-art'), size = e => { const a = art(e); return a ? a.width * a.height * 4 : 0; };
+  const spare = keep => { let held = 0; for (const e of away) held += size(e); for (const e of away) { if (held <= keep) break; held -= size(e); away.delete(e); drop(e); } };
   const mid = e => { const b = e.getBoundingClientRect(); return abs((b.top + b.bottom) / 2 - innerHeight / 2); };
-  const tick = () => {
-    ticking = 0; queue = queue.filter(e => near.has(e) && e.isConnected); if (!queue.length) return;
-    queue.sort((a, b) => mid(b) - mid(a)); const next = queue.pop(); try { paint(next); } catch (e) { console.error(e); } // a bad one keeps its plain paper
-    if (queue.length) ticking = requestAnimationFrame(tick);
-  };
-  const want = e => { if (!queue.includes(e)) queue.push(e); if (!ticking) ticking = requestAnimationFrame(tick); };
-  const again = () => { if (gone) return; away.forEach(drop); away.clear(); near.forEach(want); };
+  const onScreen = e => { const b = e.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight; };
+  const stroke = () => { let over = true; try { over = now.g.next().done; } catch (e) { console.error(e); now.e.classList.add('quote-drawn'); } if (over) now = null; return over; }; // a bad one keeps its plain paper
+  const bare = e => e.isConnected && !e.classList.contains('quote-drawn') && !(now && now.e === e);
+  const wake = () => { if (!ticking && !later) ticking = requestAnimationFrame(tick); }, doze = ms => { later = setTimeout(() => { later = 0; wake(); }, ms); };
+  function tick() {
+    ticking = 0; if (isGliding()) return doze(80);
+    const here = shown(); let e = now && now.e, urgent = here && !!e && onScreen(e);
+    if (!e) { const list = [...(here ? near : top)].filter(bare).map(x => [mid(x), x]).sort((a, b) => a[0] - b[0]); if (!list.length) return; e = list[0][1]; urgent = here && onScreen(e); }
+    if (!urgent && !isCalm()) return doze(80);
+    now = now || { e, g: paint(e) }; const until = performance.now() + (urgent ? 9 : 6); while (performance.now() < until) if (stroke()) break;
+    if (urgent) wake(); else doze(10);
+  }
+  const stop = () => { if (now) { now.g.return(); now = null; } };
+  const hurry = () => { if (now && !top.has(now.e)) stop(); while (now) stroke(); for (const e of top) if (bare(e)) { now = { e, g: paint(e) }; while (!stroke()); } };
+  const again = () => { stop(); away.forEach(drop); away.clear(); near.forEach(drop); top.forEach(drop); if (shown()) hurry(); wake(); };
   const resized = new ResizeObserver(L => { const w = round(L[0].contentRect.width); if (width && w !== width) again(); width = w; });
-  if (document.fonts) document.fonts.load('20px "Willow Hand"').then(() => document.fonts.ready).then(again, () => {});
-  const clear = () => { if (seen) seen.disconnect(); near.forEach(drop); away.forEach(drop); away.clear(); near = new Set(); queue = []; cancelAnimationFrame(ticking); ticking = 0; };
+  if (document.fonts && !(document.fonts.status === 'loaded' && document.fonts.check('20px "Willow Hand"'))) document.fonts.load('20px "Willow Hand"').then(() => document.fonts.ready).then(again, () => {});
   return {
-    hang(box) {
-      clear(); resized.observe(box);
-      seen = new IntersectionObserver(L => { L.forEach(x => { const e = x.target; if (x.isIntersecting) { if (!near.has(e)) { near.add(e); if (!away.delete(e)) want(e); } } else if (near.delete(e)) { away.delete(e); if (e.querySelector('.quote-art')) away.add(e); } }); spare(); }, { rootMargin: '1000px 0px' });
-      const all = [...box.querySelectorAll('.quote-scrap')]; all.slice(0, 3).forEach(e => { near.add(e); try { paint(e); } catch (err) { console.error(err); } }); all.forEach(e => seen.observe(e));
+    /** A new list in box. was: the scraps before it, whose paintings still do if nothing about them changed. */
+    hang(box, was) {
+      stop(); if (seen) seen.disconnect(); resized.observe(box);
+      const all = [...box.querySelectorAll('.quote-scrap')], old = new Map(was.filter(art).map(e => [papers.get(e).key, art(e)])), sizes = all.map(e => { const p = e.querySelector('.quote-page'); return p.offsetWidth + 'x' + p.offsetHeight; });
+      all.forEach((e, i) => { const { key } = papers.get(e), cv = old.get(key); if (cv && cv.dataset.at === sizes[i]) { old.delete(key); hang(e, cv, sizes[i]); } }); old.forEach(cv => { cv.width = cv.height = 0; });
+      const edge = panel.clientHeight - panel.scrollTop; near = new Set(); away.clear(); top = new Set(all.filter(e => e.getBoundingClientRect().top < edge)); all.forEach(e => { if (!top.has(e) && art(e)) away.add(e); });
+      seen = new IntersectionObserver(L => { L.forEach(x => { const e = x.target; if (x.isIntersecting) { near.add(e); away.delete(e); } else if (near.delete(e) && !top.has(e) && art(e)) { away.delete(e); away.add(e); } }); spare(shown() ? KEEP : 0); wake(); }, { root: panel, rootMargin: '1000px 0px' });
+      all.forEach(e => seen.observe(e)); if (shown()) hurry(); else wake();
     },
-    clear() { gone = true; clear(); resized.disconnect(); },
+    hurry, wake, rest() { if (now && !top.has(now.e)) stop(); near.forEach(e => { if (!top.has(e) && art(e)) away.add(e); }); spare(0); },
   };
 }
 
@@ -394,9 +414,10 @@ const DUSK = ramp([0, '#132f37'], [.2, '#1f474c'], [.42, '#3f6a68'], [.6, '#7f82
 const NIGHT_INK = '#10191b';
 
 /** The painted part: a dusk that runs round the words and stops where the wash dried. */
-function duskRound(c, w, h, b, moon, s) {
+function* duskRound(c, w, h, b, moon, s) {
   const f = min(1, sqrt(3.4e5 / (w * h))), W = ceil(w * f), H = ceil(h * f), e = document.createElement('canvas'); e.width = W; e.height = H; const g = e.getContext('2d'), im = g.createImageData(W, H), D = im.data, rad = 46;
   for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k += 4) {
+    if (!i && j % 24 === 23) yield;
     const x = i / f, y = j / f, fine = N(x * 3.4, y * 3.4 + s), n = N(x * .62 + s, y * .62), m = N(x * .7 + 150, y * .7 + 90 + s), o = min(x - 9, w - 9 - x, y - 9, h - 9 - y) + (fine - .5) * 7 + (n - .5) * 5;
     if (o < 0) continue;
     const qx = max(b.l - x, x - b.r) + rad, qy = max(b.t - y, y - b.b) + rad, d = hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - rad + (n - .5) * 30 + (m - .5) * 14 + (fine - .5) * 8;
@@ -412,7 +433,7 @@ function duskRound(c, w, h, b, moon, s) {
     }
     D[k] = R * v; D[k + 1] = G * v; D[k + 2] = B * v; D[k + 3] = a * 255 * min(1, o);
   }
-  g.putImageData(im, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(e, 0, 0, w, h); e.width = 0;
+  g.putImageData(im, 0, 0); yield; c.imageSmoothingQuality = 'high'; c.drawImage(e, 0, 0, w, h); e.width = 0;
 }
 function theMoon(c, r, x, y, R) {
   const P = ring(x, y, R, R, 18, 0, r, .012); blob(c, P, .8); c.fillStyle = '#f3e6bd'; c.fill(); c.save(); blob(c, P, .8); c.clip(); blooms(c, r, x - R, y - R, R * 2, R * 2, [[206, 188, 140], [255, 250, 224], [188, 176, 146]], 13, .2);
@@ -455,106 +476,129 @@ function water(c, r, w, h, y, mx) {
 
 const SCENES = [
   /** Under a willow, by the lake. */
-  { moon: (w) => [w * .7, 74, 33], draw(c, w, h, r, b, M) {
+  { moon: (w) => [w * .7, 74, 33], *draw(c, w, h, r, b, M) {
     const g = h - 58, land = x => g + 6 + (N(x * 1.2, 31) - .5) * 12 + max(0, x - w * .52) * .24;
-    hills(c, r, w, b.b + 28); water(c, r, w, h, b.b + 42, w * .74); theMoon(c, r, ...M); stars(c, r, w, 100, 22); bat(c, M[0] - 52, M[1] + 22, .42, -.2); bat(c, M[0] - 74, M[1] + 6, .3, .2);
-    for (let i = 0; i < 9; i++) strand(c, r, r.in(w * .1, w - 14), r.in(8, 26), r.in(30, 84), r.pm(8), .16);
-    const E = []; for (let x = 7; x <= w * .8; x += 5) E.push([x, land(x)]); poly(c, [...E, [w * .74, h - 12], [w * .4, h - 9], [8, h - 9]]); c.fillStyle = '#24402f'; c.fill(); c.save(); c.clip(); blooms(c, r, 0, g - 10, w * .8, 70, [[70, 96, 58], [18, 40, 36], [104, 84, 50]], 22, .3); c.restore(); ink(c, E, 1, NIGHT_INK, .6, .2);
-    limb(c, r, [[30, g - 30, 26], [52, g + 4, 17], [92, g + 16, 9], [134, g + 21, 3]], -1); limb(c, r, [[24, g - 26, 24], [22, g + 8, 18], [38, g + 28, 10], [66, g + 38, 3]], -1);
-    limb(c, r, [[16, h - 14, 44], [23, g - 40, 36], [19, lerp(b.t, g, .55), 30], [25, lerp(b.t, g, .25), 29], [20, b.t - 20, 30], [32, 66, 25], [62, 36, 18], [116, 22, 12], [182, 26, 8], [238, 19, 5], [282, 28, 2.4]], -1);
-    limb(c, r, [[24, b.t + 4, 17], [36, 92, 12], [70, 74, 8], [108, 80, 5], [136, 74, 2]], -1); limb(c, r, [[124, 22, 7], [140, 38, 5], [172, 46, 3], [196, 42, 1.6]], -1);
-    for (let y = b.t + 40; y < g - 40; y += r.in(5, 9)) if (N(y * 1.4, 88) > .42) ivy(c, r, 20 + sin(y / 21) * 11 + r.pm(5), y, r.in(5, 8), r.pm(1.2));
-    drawSpot(c, 'raven', 136, 1, 50, { seed: 2 });
+    yield; hills(c, r, w, b.b + 28); water(c, r, w, h, b.b + 42, w * .74); theMoon(c, r, ...M); stars(c, r, w, 100, 22); bat(c, M[0] - 52, M[1] + 22, .42, -.2); bat(c, M[0] - 74, M[1] + 6, .3, .2);
+    yield; for (let i = 0; i < 9; i++) strand(c, r, r.in(w * .1, w - 14), r.in(8, 26), r.in(30, 84), r.pm(8), .16);
+    yield; const E = []; for (let x = 7; x <= w * .8; x += 5) E.push([x, land(x)]); poly(c, [...E, [w * .74, h - 12], [w * .4, h - 9], [8, h - 9]]); c.fillStyle = '#24402f'; c.fill(); c.save(); c.clip(); blooms(c, r, 0, g - 10, w * .8, 70, [[70, 96, 58], [18, 40, 36], [104, 84, 50]], 22, .3); c.restore(); ink(c, E, 1, NIGHT_INK, .6, .2);
+    yield; limb(c, r, [[30, g - 30, 26], [52, g + 4, 17], [92, g + 16, 9], [134, g + 21, 3]], -1); limb(c, r, [[24, g - 26, 24], [22, g + 8, 18], [38, g + 28, 10], [66, g + 38, 3]], -1);
+    yield; limb(c, r, [[16, h - 14, 44], [23, g - 40, 36], [19, lerp(b.t, g, .55), 30], [25, lerp(b.t, g, .25), 29], [20, b.t - 20, 30], [32, 66, 25], [62, 36, 18], [116, 22, 12], [182, 26, 8], [238, 19, 5], [282, 28, 2.4]], -1);
+    yield; limb(c, r, [[24, b.t + 4, 17], [36, 92, 12], [70, 74, 8], [108, 80, 5], [136, 74, 2]], -1); limb(c, r, [[124, 22, 7], [140, 38, 5], [172, 46, 3], [196, 42, 1.6]], -1);
+    yield; for (let y = b.t + 40; y < g - 40; y += r.in(5, 9)) if (N(y * 1.4, 88) > .42) ivy(c, r, 20 + sin(y / 21) * 11 + r.pm(5), y, r.in(5, 8), r.pm(1.2));
+    yield; drawSpot(c, 'raven', 136, 1, 50, { seed: 2 });
     const over = (x) => x < 62 ? 60 : x < 190 ? 26 : 24; // strands fall longest at the right, clear of the words
-    for (let i = 0; i < 17; i++) { const x = lerp(60, w * .72, i / 16) + r.pm(6); strand(c, r, x, over(x), r.in(20, max(30, b.t - over(x) - 26)), r.pm(9), r.in(.35, .6)); }
-    for (let i = 0; i < 11; i++) { const x = lerp(w * .74, w - 12, i / 10) + r.pm(3), out = x > b.r + 4; strand(c, r, x, r.in(6, 22), out ? r.in(.35, .92) * (g - 60) : r.in(24, b.t - 46), out ? r.pm(4) : r.pm(9), r.in(.3, .66)); }
-    grass(c, r, 14, w * .66, land, 70, 15); drawSpot(c, 'book', 112, g - 31, 48, { seed: 4, a: -.05 }); drawSpot(c, 'candle', 76, g - 40, 46, { seed: 2 }); drawSpot(c, 'guineapig', 166, g - 16, 34, { seed: 3 });
-    drawSpot(c, 'lily', w - 92, h - 58, 46, { seed: 2 }); drawSpot(c, 'lily', w - 54, h - 44, 32, { seed: 5, flip: true }); grass(c, r, 14, w * .56, x => land(x) + 14, 40, 13);
+    yield; for (let i = 0; i < 17; i++) { const x = lerp(60, w * .72, i / 16) + r.pm(6); strand(c, r, x, over(x), r.in(20, max(30, b.t - over(x) - 26)), r.pm(9), r.in(.35, .6)); }
+    yield; for (let i = 0; i < 11; i++) { const x = lerp(w * .74, w - 12, i / 10) + r.pm(3), out = x > b.r + 4; strand(c, r, x, r.in(6, 22), out ? r.in(.35, .92) * (g - 60) : r.in(24, b.t - 46), out ? r.pm(4) : r.pm(9), r.in(.3, .66)); }
+    yield; grass(c, r, 14, w * .66, land, 70, 15); drawSpot(c, 'book', 112, g - 31, 48, { seed: 4, a: -.05 }); drawSpot(c, 'candle', 76, g - 40, 46, { seed: 2 }); drawSpot(c, 'guineapig', 166, g - 16, 34, { seed: 3 });
+    yield; drawSpot(c, 'lily', w - 92, h - 58, 46, { seed: 2 }); drawSpot(c, 'lily', w - 54, h - 44, 32, { seed: 5, flip: true }); grass(c, r, 14, w * .56, x => land(x) + 14, 40, 13);
   } },
   /** A ruined chapel. The priest is out; the fox is in. */
-  { moon: w => [w * .5, 88, 30], draw(c, w, h, r, b, M) {
+  { moon: w => [w * .5, 88, 30], *draw(c, w, h, r, b, M) {
     const g = h - 56, land = x => g + (N(x * 1.1, 61) - .5) * 12, stone = () => mix(r.pick([[126, 134, 120], [112, 122, 114], [142, 142, 122], [98, 112, 108]]), [40, 60, 62], .16);
-    hills(c, r, w, b.b + 28); water(c, r, w, h, b.b + 42, w * .5); theMoon(c, r, ...M); stars(c, r, w, 120, 26); for (const [x, y, s, a] of [[M[0] - 44, M[1] - 22, .62, -.25], [M[0] + 40, M[1] + 14, .46, .3], [M[0] + 12, M[1] - 40, .34, .1], [M[0] - 62, M[1] + 12, .3, .1]]) bat(c, x, y, s, a);
-    const E = []; for (let x = 7; x <= w - 7; x += 5) E.push([x, land(x)]); poly(c, [...E, [w - 9, h - 9], [9, h - 9]]); c.fillStyle = '#26402f'; c.fill(); c.save(); c.clip(); blooms(c, r, 0, g - 10, w, 70, [[74, 98, 60], [18, 40, 36], [96, 84, 54]], 26, .3); c.restore(); ink(c, E, 1, NIGHT_INK, .6, .6);
+    yield; hills(c, r, w, b.b + 28); water(c, r, w, h, b.b + 42, w * .5); theMoon(c, r, ...M); stars(c, r, w, 120, 26); for (const [x, y, s, a] of [[M[0] - 44, M[1] - 22, .62, -.25], [M[0] + 40, M[1] + 14, .46, .3], [M[0] + 12, M[1] - 40, .34, .1], [M[0] - 62, M[1] + 12, .3, .1]]) bat(c, x, y, s, a);
+    yield; const E = []; for (let x = 7; x <= w - 7; x += 5) E.push([x, land(x)]); poly(c, [...E, [w - 9, h - 9], [9, h - 9]]); c.fillStyle = '#26402f'; c.fill(); c.save(); c.clip(); blooms(c, r, 0, g - 10, w, 70, [[74, 98, 60], [18, 40, 36], [96, 84, 54]], 26, .3); c.restore(); ink(c, E, 1, NIGHT_INK, .6, .6);
     const Ro = w * .73 - 13, turn = Math.acos(w * .23 / Ro), tall = (b.t - 20) / sin(turn), arch = (t, d) => [w * .73 - cos(turn * t) * (Ro - d), b.t - 4 - sin(turn * t) * (tall - d)]; // up one side of a pointed arch
     const block = K => { // squared once, weathered since
       const P = []; K.forEach((p, i) => { const q = K[(i + 1) % 4], l = hypot(q[0] - p[0], q[1] - p[1]), n = max(2, ceil(l / 5)), ch = min(.3, 1.8 / l); for (let j = 0; j <= n; j++) { const t = lerp(ch, 1 - ch, j / n); P.push([lerp(p[0], q[0], t) + r.pm(.8), lerp(p[1], q[1], t) + r.pm(.8)]); } });
       poly(c, P); c.fillStyle = rgb(stone()); c.fill(); c.save(); c.clip(); blooms(c, r, min(...K.map(p => p[0])), min(...K.map(p => p[1])), 30, 28, [[164, 166, 140], [70, 90, 88], [92, 110, 80]], 4, .32); c.restore(); c.save(); poly(c, P); c.clip(); c.fillStyle = 'rgba(22,28,28,.55)'; const x = min(...P.map(p => p[0])), y = min(...P.map(p => p[1])); hatch(c, r, x, y, 26, 24, 7, .9, 7, .7); c.restore(); c.fillStyle = NIGHT_INK; c.beginPath(); pen(c, [...P, P[0]], 1.25, K[0][0], .8, .8); c.fill(); ink(c, [[K[0][0] + 2.5, K[0][1] + 1.8], [K[1][0] - 2.5, K[1][1] + 1.8]], .8, 'rgba(236,228,190,.6)'); };
-    for (const k of [0, 1]) { // the two shafts, then the arch springing off them
+    yield; for (const k of [0, 1]) { // the two shafts, then the arch springing off them
       const X = v => k ? w - v : v; for (let y = g + 8, i = 0; y > b.t + 4; i++) { const t = r.in(19, 29), y1 = max(b.t, y - t), cut = r.in(10, 20); if (i % 2) block([[X(8 + r.pm(1)), y1], [X(33 + r.pm(1.4)), y1 + r.pm(1)], [X(33 + r.pm(1.4)), y], [X(8), y]]); else { block([[X(8), y1], [X(7 + cut), y1], [X(7 + cut), y], [X(8), y]]); block([[X(8 + cut), y1], [X(33 + r.pm(1.4)), y1 + r.pm(1)], [X(33 + r.pm(1.4)), y], [X(8 + cut), y]]); } y = y1; }
       block([[X(6), g + 18], [X(41), g + 18], [X(41), g + 7], [X(6), g + 6]]); block([[X(6), b.t - 5], [X(39), b.t - 5], [X(36), b.t + 5], [X(6), b.t + 5]]);
       const n = 10; for (let i = 0; i < n; i++) { if (k && (i === 6 || i === 7)) continue; const p = (t, R) => { const q = arch(t, R); return [X(q[0]), q[1]]; }; block([p(i / n, 0), p((i + .98) / n, 0), p((i + .98) / n, 22 + r.pm(2)), p(i / n, 22 + r.pm(2))]); }
       ink(c, Array.from({ length: 12 }, (_, i) => { const y = lerp(b.t + 12, g, i / 11); return [X(28 + r.pm(.5)), y]; }), .9, 'rgba(16,24,26,.7)', .8, .8);
     }
-    for (const [x0, a, z, s] of [[18, b.t - 16, g, 3], [w - 20, lerp(b.t, g, .3), g, 9]]) { const S = []; for (let y = z; y > a; y -= 9) S.push([x0 + sin(y / 27 + s) * 10, y]); ink(c, S, 2.4, '#2a2118', 1, .3); for (const p of S) for (let i = 0; i < 2; i++) if (r() < .86) ivy(c, r, p[0] + r.pm(12), p[1] + r.pm(7), r.in(5, 9), r.pm(1.6)); }
-    for (let i = 0; i < 15; i++) { const q = arch(i / 22, 4); ivy(c, r, q[0] + r.pm(6), q[1] + r.pm(6), r.in(5, 9), r.pm(2)); }
+    yield; for (const [x0, a, z, s] of [[18, b.t - 16, g, 3], [w - 20, lerp(b.t, g, .3), g, 9]]) { const S = []; for (let y = z; y > a; y -= 9) S.push([x0 + sin(y / 27 + s) * 10, y]); ink(c, S, 2.4, '#2a2118', 1, .3); for (const p of S) for (let i = 0; i < 2; i++) if (r() < .86) ivy(c, r, p[0] + r.pm(12), p[1] + r.pm(7), r.in(5, 9), r.pm(1.6)); }
+    yield; for (let i = 0; i < 15; i++) { const q = arch(i / 22, 4); ivy(c, r, q[0] + r.pm(6), q[1] + r.pm(6), r.in(5, 9), r.pm(2)); }
     const grave = (x, W, H, a) => { c.save(); c.translate(x, land(x) + 7); c.rotate(a); const P = [[-W, 0], [-W, -H * .66], [-W * .82, -H * .86], [-W * .4, -H * .9], [0, -H * 1.04], [W * .4, -H * .9], [W * .82, -H * .86], [W, -H * .66], [W, 0]]; poly(c, P.map(p => [p[0] + 4, p[1] - 1.6])); c.fillStyle = '#3c4c49'; c.fill(); wash(c, P, [138, 144, 126], 1.6, 3, .6, r); c.save(); poly(c, P); c.clip(); blooms(c, r, -W, -H, W * 2, H, [[92, 110, 84], [170, 168, 140], [84, 96, 96]], 9, .26); c.fillStyle = 'rgba(20,26,24,.6)'; hatch(c, r, W * .3, -H, W * .7, H, 24, 1.2, 8, .7); c.restore(); ink(c, P, 1.5, NIGHT_INK, .8, .8); for (let i = 0; i < 4; i++) ink(c, [[-W * .55, -H * .58 + i * 5], [0, -H * .59 + i * 5], [W * r.in(.3, .6), -H * .58 + i * 5]], .8, 'rgba(24,28,26,.75)'); c.restore(); };
-    grave(w * .3, 15, 46, -.07); grave(w * .76, 13, 36, .1); drawSpot(c, 'raven', w * .3 - 17, land(w * .3) - 73, 40, { seed: 3 }); grass(c, r, 14, w - 14, land, 90, 13);
-    drawSpot(c, 'fox', w * .45, g - 41, 62, { seed: 2 }); drawSpot(c, 'candle', w * .64, g - 14, 34, { seed: 4 }); grass(c, r, 14, w - 14, x => land(x) + 16, 80, 15); grass(c, r, 14, w - 14, x => land(x) + 32, 60, 13);
+    yield; grave(w * .3, 15, 46, -.07); grave(w * .76, 13, 36, .1); drawSpot(c, 'raven', w * .3 - 17, land(w * .3) - 73, 40, { seed: 3 }); grass(c, r, 14, w - 14, land, 90, 13);
+    yield; drawSpot(c, 'fox', w * .45, g - 41, 62, { seed: 2 }); drawSpot(c, 'candle', w * .64, g - 14, 34, { seed: 4 }); grass(c, r, 14, w - 14, x => land(x) + 16, 80, 15); grass(c, r, 14, w - 14, x => land(x) + 32, 60, 13);
   } },
   /** Briars, and a house with one window lit. */
-  { moon: w => [w * .3, 76, 34], draw(c, w, h, r, b, M) {
+  { moon: w => [w * .3, 76, 34], *draw(c, w, h, r, b, M) {
     const g = h - 46; theMoon(c, r, ...M); stars(c, r, w, 110, 24); hills(c, r, w, b.b + 28); water(c, r, w, h, b.b + 42, w * .3); const x0 = w * .62, y0 = 128, wall = [40, 56, 64];
     const crag = [[x0 - 74, y0 + 34], [x0 - 48, y0 + 9], [x0 - 34, y0 + 4], [x0 - 20, y0 - 9], [x0 + 46, y0 - 11], [x0 + 62, y0 + 2], [x0 + 84, y0 + 9], [w - 9, y0 + 30], [w - 10, y0 + 78], [x0 - 74, y0 + 78]].map(p => [p[0] + r.pm(1), p[1]]);
-    { // the rock is painted by itself and washed out downwards, so its foot is lost in the mist
+    yield; { // the rock is painted by itself and washed out downwards, so its foot is lost in the mist
       const [e, k] = canvas(w, y0 + 80); poly(k, crag); k.fillStyle = 'rgba(40,62,66,.95)'; k.fill(); k.save(); k.clip(); blooms(k, r, x0 - 80, y0 - 10, 200, 90, [[74, 96, 90], [18, 36, 42], [120, 100, 90]], 22, .3); k.fillStyle = 'rgba(12,22,26,.7)'; hatch(k, r, x0 - 60, y0 - 6, 170, 56, 70, 1.3, 11, 1); k.restore();
       k.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 7; i++) { const P = []; for (let x = 0; x <= w; x += 6) P.push([x, y0 + 14 + i * 6 + (N(x * 1.1, i * 40 + 9) - .5) * 22]); poly(k, [...P, [w, y0 + 90], [0, y0 + 90]]); k.fillStyle = `rgba(0,0,0,${i === 6 ? 1 : .34})`; k.fill(); }
       c.drawImage(e, 0, 0, w, y0 + 80); e.width = e.height = 0;
     }
-    ink(c, crag.slice(1, 7), 1.4, NIGHT_INK, .1, .1);
+    yield; ink(c, crag.slice(1, 7), 1.4, NIGHT_INK, .1, .1);
     const tower = (x, W, H, cone, sag = 0) => { const y = y0 - 5, P = [[x - W, y], [x - W + 1, y - H], [x + W - 1, y - H], [x + W, y]]; poly(c, P); c.fillStyle = rgb(mix(wall, [90, 100, 96], r() * .3)); c.fill(); c.save(); poly(c, P); c.clip(); c.fillStyle = 'rgba(178,180,150,.35)'; c.fillRect(x - W, y - H, W * .5, H); c.fillStyle = 'rgba(8,16,20,.6)'; hatch(c, r, x - W * .1, y - H, W, H, H * .7, 1.5, 7, .7); c.restore(); ink(c, [P[0], P[1]], 1, NIGHT_INK, .8, .8); ink(c, [P[2], P[3]], 1.4, NIGHT_INK, .8, .8); if (cone) { const Q = [[x - W - 3, y - H + 1], [x - W * .3, y - H - cone * .55], [x + sag, y - H - cone], [x + W * .4, y - H - cone * .5], [x + W + 3, y - H + 1]]; poly(c, Q); c.fillStyle = '#5c3640'; c.fill(); c.save(); poly(c, Q); c.clip(); c.fillStyle = 'rgba(20,10,16,.7)'; hatch(c, r, x, y - H - cone, W + 4, cone, 20, 1.2, 7, .8); c.restore(); ink(c, [...Q, Q[0]], 1.1, NIGHT_INK, .8, .8); ink(c, [[x + sag, y - H - cone], [x + sag, y - H - cone - 7]], .9, NIGHT_INK); } else for (let q = x - W; q < x + W - 2; q += 5) { c.fillStyle = rgb(wall); c.fillRect(q, y - H - 3.6, 3, 4); } };
-    tower(x0 + 34, 9, 38, 22, 1); tower(x0 + 12, 19, 27, 0); tower(x0 - 12, 8, 47, 27, -1.5); tower(x0 + 20, 5.5, 57, 20, 1.5); tower(x0 + 49, 6, 22, 15);
-    for (const [x, y] of [[x0 - 12, y0 - 38], [x0 + 6, y0 - 20], [x0 + 34, y0 - 30]]) { c.fillStyle = '#0e171b'; poly(c, [[x - 1.6, y + 5], [x - 1.7, y], [x, y - 3], [x + 1.7, y], [x + 1.6, y + 5]]); c.fill(); } poly(c, [[x0 + 17.6, y0 - 45], [x0 + 17.5, y0 - 51], [x0 + 19.8, y0 - 54.6], [x0 + 22, y0 - 51], [x0 + 22, y0 - 45]]); c.fillStyle = '#f6cd6e'; c.fill(); ink(c, [[x0 + 19.8, y0 - 54], [x0 + 19.8, y0 - 45]], .6, NIGHT_INK);
-    for (const [x, y, s, a] of [[x0 - 40, y0 - 78, .5, .2], [x0 + 62, y0 - 84, .36, -.3], [M[0] + 8, M[1] - 6, .62, -.15], [x0 - 24, y0 - 100, .28, 0]]) bat(c, x, y, s, a);
-    const E = []; const land = x => g + (N(x * 1.1, 21) - .5) * 14; for (let x = 7; x <= w - 7; x += 5) E.push([x, land(x)]); poly(c, [...E, [w - 9, h - 9], [9, h - 9]]); c.fillStyle = '#203a30'; c.fill(); c.save(); c.clip(); blooms(c, r, 0, g - 10, w, 60, [[70, 96, 60], [16, 36, 34], [92, 54, 52]], 24, .3); c.restore(); grass(c, r, 14, w - 14, land, 70, 14);
+    yield; tower(x0 + 34, 9, 38, 22, 1); tower(x0 + 12, 19, 27, 0); tower(x0 - 12, 8, 47, 27, -1.5); tower(x0 + 20, 5.5, 57, 20, 1.5); tower(x0 + 49, 6, 22, 15);
+    yield; for (const [x, y] of [[x0 - 12, y0 - 38], [x0 + 6, y0 - 20], [x0 + 34, y0 - 30]]) { c.fillStyle = '#0e171b'; poly(c, [[x - 1.6, y + 5], [x - 1.7, y], [x, y - 3], [x + 1.7, y], [x + 1.6, y + 5]]); c.fill(); } poly(c, [[x0 + 17.6, y0 - 45], [x0 + 17.5, y0 - 51], [x0 + 19.8, y0 - 54.6], [x0 + 22, y0 - 51], [x0 + 22, y0 - 45]]); c.fillStyle = '#f6cd6e'; c.fill(); ink(c, [[x0 + 19.8, y0 - 54], [x0 + 19.8, y0 - 45]], .6, NIGHT_INK);
+    yield; for (const [x, y, s, a] of [[x0 - 40, y0 - 78, .5, .2], [x0 + 62, y0 - 84, .36, -.3], [M[0] + 8, M[1] - 6, .62, -.15], [x0 - 24, y0 - 100, .28, 0]]) bat(c, x, y, s, a);
+    yield; const E = []; const land = x => g + (N(x * 1.1, 21) - .5) * 14; for (let x = 7; x <= w - 7; x += 5) E.push([x, land(x)]); poly(c, [...E, [w - 9, h - 9], [9, h - 9]]); c.fillStyle = '#203a30'; c.fill(); c.save(); c.clip(); blooms(c, r, 0, g - 10, w, 60, [[70, 96, 60], [16, 36, 34], [92, 54, 52]], 24, .3); c.restore(); grass(c, r, 14, w - 14, land, 70, 14);
     const heads = [], briar = (P, wd) => { const S = spline(P, 4); tube(c, S, wd, [84, 82, 56], NIGHT_INK); for (let i = 4; i < S.length - 3; i += floor(r.in(3, 7))) { const p = S[i], q = S[i + 1], a = atan2(q[1] - p[1], q[0] - p[0]), k = r() < .5 ? 1 : -1, n = a + k * 1.57; if (r() < .55) { const z = r.in(5, 8); poly(c, [[p[0] - cos(a) * 2.6, p[1] - sin(a) * 2.6], [p[0] + cos(n) * z - cos(a) * 2, p[1] + sin(n) * z - sin(a) * 2], [p[0] + cos(a) * 2.6, p[1] + sin(a) * 2.6]]); c.fillStyle = '#7a3a34'; c.fill(); c.strokeStyle = NIGHT_INK; c.lineWidth = .8; c.stroke(); } else sprig(c, r, [p, [p[0] + cos(n + .3) * 8, p[1] + sin(n + .3) * 8], [p[0] + cos(n) * 17, p[1] + sin(n) * 17 - 3]], 5, 14, { col: () => LEAF(r.in(.25, .6)), line: NIGHT_INK }); } return S; };
-    for (const k of [0, 1]) { const X = v => k ? w - v : v, P = [[X(40), h - 12]]; for (let y = h - 50, i = k; y > (k ? b.t + 60 : b.t - 10); y -= 56, i++) P.push([X(i % 2 ? 13 : 29) + r.pm(3), y]); if (!k) P.push([20, b.t - 40], [16, 60]); const top = briar(P, 4.4).pop(); sprig(c, r, [top, [top[0] + (k ? -3 : 3), top[1] - 14], [top[0] + (k ? -13 : 13), top[1] - 26], [top[0] + (k ? -22 : 22), top[1] - 24]], 8, 13, { col: () => LEAF(r.in(.25, .6)), line: NIGHT_INK }); const Q = [[X(12), h - 12]]; for (let y = h - 66, i = k; y > b.t + 90; y -= 64, i++) Q.push([X(i % 2 ? 30 : 12) + r.pm(3), y]); briar(Q, 3); for (let y = b.t + (k ? 88 : 34); y < g - 90; y += r.in(105, 150)) heads.push([X(r.in(19, 25)), y, r.in(11, 14), r() < .4 ? 1 : 0]); }
-    briar([[w * .1, h - 14], [w * .3, g + 6], [w * .5, g + 18], [w * .72, g + 4], [w * .92, h - 16]], 3.8); for (const p of heads) rose(c, r, ...p); for (const [x, y, R, t] of [[34, g - 16, 21, 0], [70, g + 11, 15, 1], [w - 36, g - 12, 20, 0], [w - 74, g + 13, 14, 0], [w - 24, g - 48, 12, 1]]) rose(c, r, x, y, R, t);
-    drawSpot(c, 'key', w * .42, g - 17, 52, { seed: 2, a: 1.1 }); drawSpot(c, 'moth', w * .57, b.b + 14, 44, { seed: 3, a: .25 }); for (const [x, y, a] of [[w * .33, g + 27, .3], [w * .62, g + 26, 2.5], [w * .52, g + 6, -.6]]) petal(c, r, x, y, a, 11, 6, [160, 60, 66], 1.2, 2, NIGHT_INK);
+    yield; for (const k of [0, 1]) { const X = v => k ? w - v : v, P = [[X(40), h - 12]]; for (let y = h - 50, i = k; y > (k ? b.t + 60 : b.t - 10); y -= 56, i++) P.push([X(i % 2 ? 13 : 29) + r.pm(3), y]); if (!k) P.push([20, b.t - 40], [16, 60]); const top = briar(P, 4.4).pop(); sprig(c, r, [top, [top[0] + (k ? -3 : 3), top[1] - 14], [top[0] + (k ? -13 : 13), top[1] - 26], [top[0] + (k ? -22 : 22), top[1] - 24]], 8, 13, { col: () => LEAF(r.in(.25, .6)), line: NIGHT_INK }); const Q = [[X(12), h - 12]]; for (let y = h - 66, i = k; y > b.t + 90; y -= 64, i++) Q.push([X(i % 2 ? 30 : 12) + r.pm(3), y]); briar(Q, 3); for (let y = b.t + (k ? 88 : 34); y < g - 90; y += r.in(105, 150)) heads.push([X(r.in(19, 25)), y, r.in(11, 14), r() < .4 ? 1 : 0]); }
+    yield; briar([[w * .1, h - 14], [w * .3, g + 6], [w * .5, g + 18], [w * .72, g + 4], [w * .92, h - 16]], 3.8); for (const p of heads) rose(c, r, ...p); for (const [x, y, R, t] of [[34, g - 16, 21, 0], [70, g + 11, 15, 1], [w - 36, g - 12, 20, 0], [w - 74, g + 13, 14, 0], [w - 24, g - 48, 12, 1]]) rose(c, r, x, y, R, t);
+    yield; drawSpot(c, 'key', w * .42, g - 17, 52, { seed: 2, a: 1.1 }); drawSpot(c, 'moth', w * .57, b.b + 14, 44, { seed: 3, a: .25 }); for (const [x, y, a] of [[w * .33, g + 27, .3], [w * .62, g + 26, 2.5], [w * .52, g + 6, -.6]]) petal(c, r, x, y, a, 11, 6, [160, 60, 66], 1.2, 2, NIGHT_INK);
   } },
 ];
-/** Fits a plate round the words already laid out in el. */
-function paintPlate(el, scene) {
-  const w = el.offsetWidth, h = el.offsetHeight, t = el.querySelector('.quote-words'), old = el.querySelector('canvas'); if (!w) return;
+/** Fits a plate round the words already laid out in el, resting between strokes. */
+function* paintPlate(el, scene) {
+  const w = el.offsetWidth, h = el.offsetHeight, t = el.querySelector('.quote-words'), old = el.querySelector('canvas'); if (!w) return; el.dataset.at = `${w},${h}`;
   const [cv, c] = canvas(w + 12, h + 12, min(devicePixelRatio || 1, 3, sqrt(3e6 / (w * h)))), r = dice(scene * 71 + 5), S = SCENES[scene], M = S.moon(w), st = getComputedStyle(el), b = { l: t.offsetLeft - 19, r: t.offsetLeft + t.offsetWidth + 12, t: parseFloat(st.paddingTop) - 12, b: h - parseFloat(st.paddingBottom) + 12 };
-  c.translate(6, 6); // leaves may hang a little outside
-  duskRound(c, w, h, b, M, scene * 53 + 11); frame(c, r, 5, 5, w - 10, h - 10, { col: 'rgba(27,18,12,.85)', gap: 3.4, w1: 1.1, w2: .5 }); S.draw(c, w, h, r, b, M); grain(c, 1); if (old) { old.width = 0; old.remove(); } el.prepend(cv);
+  try {
+    c.translate(6, 6); // leaves may hang a little outside
+    yield* duskRound(c, w, h, b, M, scene * 53 + 11); yield; frame(c, r, 5, 5, w - 10, h - 10, { col: 'rgba(27,18,12,.85)', gap: 3.4, w1: 1.1, w2: .5 }); yield* S.draw(c, w, h, r, b, M); yield; grain(c, 1); if (old) { old.width = 0; old.remove(); } el.prepend(cv);
+  } finally { if (!cv.parentNode) cv.width = cv.height = 0; }
 }
+function plateFor(q, scene) {
+  const text = words(q.text), note = words(q.note);
+  return h('div', { class: `quote-plate quote-plate-${scene}${text.length < 60 ? ' quote-short' : text.length > LONG ? ' quote-long' : ''}` }, h('div', { class: 'quote-words' },
+    h('blockquote', { class: 'quote-text' }, text),
+    note ? h('p', { class: 'quote-note' }, h('span', { class: 'quote-sr' }, 'Your note: '), note) : null, cite(origin(q))));
+}
+// The next plate is painted while she reads, or before she asks for the first one, out of sight in a sheet of its own.
+let coming = null;
+function drop1() { if (!coming) return; const { job, el, host } = coming; coming = null; job.stop(); const cv = el.querySelector('canvas'); if (cv && host.contains(el)) cv.width = cv.height = 0; host.remove(); }
+function plateAhead(q, scene) {
+  drop1(); const el = plateFor(q, scene), host = h('div', { class: 'aside', 'aria-hidden': 'true' }, h('div', { class: 'sheet-page' }, h('div', { class: 'sheet' }, h('div', { class: 'quote-stage' }, el))));
+  document.body.append(host); coming = { q, scene, el, host, wide: innerWidth, high: innerHeight, job: patient(paintPlate(el, scene), () => false) };
+}
+const sceneOf = q => hash(q.id) % SCENES.length;
 
 function surprise(list) {
-  let bag = [], shown = null, scene = -1, plate = null;
+  let bag = [], shown = null, scene = -1, plate = null, up = null, soon = 0;
   const place = h('div', { class: 'quote-stage', 'aria-live': 'polite' });
   const letGo = () => { const cv = plate && plate.querySelector('canvas'); if (cv) cv.width = cv.height = 0; };
-  const fit = new ResizeObserver(() => { if (plate && plate.dataset.at !== `${plate.offsetWidth},${plate.offsetHeight}`) { plate.dataset.at = `${plate.offsetWidth},${plate.offsetHeight}`; paintPlate(plate, scene); } });
-  const draw = () => {
+  const fit = new ResizeObserver(() => { if (plate && plate.dataset.at !== `${plate.offsetWidth},${plate.offsetHeight}`) drain(paintPlate(plate, scene)); });
+  const pick = () => { // which one is next
     if (!bag.length) {
       bag = list.map(q => q.id);
       for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
       if (shown && bag.length > 1 && bag[bag.length - 1] === shown.id) bag.unshift(bag.pop());
+      if (!shown && coming && bag.includes(coming.q.id)) bag.push(...bag.splice(bag.indexOf(coming.q.id), 1)); // the one that is ready
     }
-    shown = list.find(q => q.id === bag[bag.length - 1]);
-    bag.pop();
-    const text = words(shown.text), note = words(shown.note);
-    scene = scene < 0 ? hash(shown.id) % SCENES.length : (scene + 1) % SCENES.length;
+    const id = bag.pop(); return list.find(q => q.id === id);
+  };
+  const draw = () => {
+    clearTimeout(soon); shown = up || pick(); up = null;
+    scene = scene < 0 ? sceneOf(shown) : (scene + 1) % SCENES.length;
     letGo(); fit.disconnect();
-    plate = h('div', { class: `quote-plate quote-plate-${scene}${text.length < 60 ? ' quote-short' : text.length > LONG ? ' quote-long' : ''}` }, h('div', { class: 'quote-words' },
-      h('blockquote', { class: 'quote-text' }, text),
-      note ? h('p', { class: 'quote-note' }, h('span', { class: 'quote-sr' }, 'Your note: '), note) : null, cite(origin(shown))));
+    if (coming && coming.q === shown && coming.scene === scene && coming.wide === innerWidth && coming.high === innerHeight) { coming.job.finish(); plate = coming.el; coming.host.remove(); coming = null; } else { drop1(); plate = plateFor(shown, scene); }
     place.replaceChildren(plate); fit.observe(plate);
     const box = place.closest('.sheet'); if (box) box.scrollTop = 0;
+    if (list.length > 1) soon = setTimeout(() => { up = pick(); plateAhead(up, (scene + 1) % SCENES.length); }, 700);
   };
   draw();
-  sheet({ title: 'A quote you saved', onClose: () => { fit.disconnect(); letGo(); }, body: [place, h('div', { class: 'row quote-center' },
+  sheet({ title: 'A quote you saved', onClose: () => { clearTimeout(soon); drop1(); fit.disconnect(); letGo(); firstPlate(); }, body: [place, h('div', { class: 'row quote-center' },
     list.length > 1 ? h('button', { class: 'btn', onclick: draw }, 'Another') : null,
     h('button', { class: 'btn soft', onclick: () => copy(shown) }, 'Copy'))] });
 }
+let firstPlate = () => {}; // gets one ready, set by mount
 
 /** Copy and Edit: two leaves of paper, and a pencil. Three drawings of each, so a long list is not all the same. */
 const ICONS = {
   copy(c, w, h, r) { for (const [x, y, col] of [[9, 3, [150, 172, 150]], [4, 7.5, C.cream]]) shape(c, r, [[x + r.pm(.8), y], [x + 12, y + r.pm(1)], [x + 12.4, y + 14], [x + r.pm(1), y + 14.6]], col, 1.1, 1.6); for (let i = 0; i < 4; i++) ink(c, [[6.4, 11.4 + i * 2.6], [10, 11 + i * 2.6], [r.in(12, 14), 11.4 + i * 2.6]], .8); },
   edit(c, w, h, r) { shape(c, r, [[17, 2.4], [21.4, 6.4], [9.4, 18.6], [5.4, 14.6]], C.brass, 1.1, 1.6); shape(c, r, [[5.4, 14.6], [9.4, 18.6], [3, 21]], C.cream, 1, 1.6); shape(c, r, [[17, 2.4], [18.6, 1], [22.8, 5], [21.4, 6.4]], C.rose, 1, 1.6); ink(c, [[15, 6.4], [11, 10.6], [7.6, 14.4]], .8, 'rgba(255,246,214,.9)'); ink(c, [[4.6, 18.6], [3, 21]], 1.6); ink(c, [[8, 22.4], [13, 21.4], [17, 22.6], [22, 21.6]], .9, 'rgba(240,228,188,.9)'); },
 };
-const icon = (name, q) => { const e = h('span', { class: 'quote-icon', 'aria-hidden': 'true' }); e.style.backgroundImage = `url(${picture('quotes:' + name, 24, 24, ICONS[name], 1 + hash(q.id) % 3)})`; return e; };
+const iconSlowly = (name, n) => pictureSlowly('quotes:' + name, 24, 24, ICONS[name], n);
+const icon = (name, q) => { const e = h('span', { class: 'quote-icon', 'aria-hidden': 'true' }); e.style.backgroundImage = `url(${drain(iconSlowly(name, 1 + hash(q.id) % 3))})`; return e; };
+/** The small drawings of this page, painted ahead one by one. */
+export function* warm() { yield* spotSlowly('quill', 92, { seed: 3 }); for (const n of [1, 2, 3]) for (const k of ['copy', 'edit']) yield* iconSlowly(k, n); }
+/** Its sheet, laid out once unseen. */
+export const rehearsals = [() => openQuote()];
 
 function emptyPage() {
   return h('div', { class: 'quote-empty' },
@@ -562,14 +606,14 @@ function emptyPage() {
       h('div', { class: 'quote-page quote-noted quote-beside' },
         h('p', { class: 'quote-text' }, h('span', { class: 'quote-ink' }, 'A quote you like goes here.')),
         h('p', { class: 'quote-note' }, 'and your thoughts go here!'),
-        h('footer', { class: 'quote-from' }, 'the book it came from'))), { n: 5, look: 0, mark: 'gold', extra: 'tape', arrow: true }),
+        h('footer', { class: 'quote-from' }, 'the book it came from'))), { n: 5, look: 0, mark: 'gold', extra: 'tape', arrow: true, key: 'none' }),
     h('p', {}, 'Save your favorite quotes here, with your own notes next to them.'),
     h('button', { class: 'btn', onclick: () => openQuote() }, 'Add your first quote'));
 }
 
 let chosen = ''; // filter, remembered while the app is open
 
-export function mount(el) {
+export function mount(el, { shown, change }) {
   const body = h('div');
   const add = h('button', { class: 'btn quote-add', onclick: () => openQuote() }, 'Add a quote');
   const lucky = h('button', { class: 'btn soft', onclick: () => surprise(visible()) }, 'Surprise me');
@@ -600,11 +644,12 @@ export function mount(el) {
     filter.value = chosen;
     const list = visible();
     count.textContent = all.length === 1 ? '1 quote' : `${all.length} quotes`;
-    body.replaceChildren(all.length ? h('ul', { class: 'quote-list', role: 'list' }, list.map(card)) : emptyPage());
-    wall.hang(body);
+    const was = [...body.querySelectorAll('.quote-scrap')]; body.replaceChildren(all.length ? h('ul', { class: 'quote-list', role: 'list' }, list.map(card)) : emptyPage());
+    wall.hang(body, was);
   }
-  const wall = gallery();
+  const wall = gallery(el.parentNode, shown);
+  let soon = 0; firstPlate = () => { clearTimeout(soon); soon = setTimeout(() => { const list = visible(); if (shown() && list.length && !coming && !document.querySelector('.shade')) { const q = list[Math.floor(Math.random() * list.length)]; plateAhead(q, sceneOf(q)); } }, 900); };
   draw();
-  const quiet = store.subscribe(draw);
-  return () => { quiet(); wall.clear(); };
+  store.subscribe(() => change(() => { if (!document.querySelector('.shade .quote-stage')) drop1(); draw(); firstPlate(); }));
+  return { hurry: wall.hurry, come() { wall.wake(); firstPlate(); }, rest() { clearTimeout(soon); drop1(); wall.rest(); } };
 }

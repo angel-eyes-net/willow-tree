@@ -3,7 +3,7 @@ import { store } from './store.js';
 import { h, sheet, toast } from './ui.js';
 import { addBook } from './books.js';
 import { RECS, MOODS } from '../data/recs.js';
-import { dress, picture, forget } from './ink.js';
+import { calmNow, dress, picture, forget } from './ink.js';
 import { paintCard, paintCover } from './cardart.js';
 
 const curly = t => t.replace(/'/g, '’');
@@ -170,18 +170,22 @@ export function openRec() {
   let taste = NO_TASTE, learnt = null;
   const last = {}; // the mood named on the card before, so two in a row differ when they can
   // The next book is drawn and its cover painted while she looks at the back, so the card turns without a wait.
-  let ahead = null, soon = 0, touched = 0; // touched: when she last had a finger on the moods or moved the page
+  let ahead = null, soon = 0, asked = 0, touched = 0; // touched: when she last had a finger on the moods or moved the page
   const touch = () => { touched = performance.now(); };
   const still = a => !!a && a.mood === mood && a.taste === taste && a.prev === prev && a.seen === String(seenIds()) && !(a.got.rec && has(a.got.rec));
   function lookAhead(wait = up ? 900 : 700) {
     clearTimeout(soon);
     soon = setTimeout(() => {
       if (performance.now() - touched < 700) return lookAhead(400); // painting now would make her swipe stick
-      if (still(ahead) || !lettered()) return;
-      if (ahead && ahead.got.rec !== rec) dropCover(ahead.got.rec);
-      ahead = { mood, taste, prev, seen: String(seenIds()), got: draw(mood, prev, taste) };
-      if (ahead.got.rec) coverArt(ahead.got.rec);
+      const mine = ++asked;
+      calmNow().then(() => { if (mine === asked && deck.isConnected) paintAhead(); });
     }, wait);
+  }
+  function paintAhead() {
+    if (still(ahead) || !lettered()) return;
+    if (ahead && ahead.got.rec !== rec) dropCover(ahead.got.rec);
+    ahead = { mood, taste, prev, seen: String(seenIds()), got: draw(mood, prev, taste) };
+    if (ahead.got.rec) coverArt(ahead.got.rec);
   }
   async function learnTaste() {
     const { books, chart } = store.get();
@@ -223,6 +227,7 @@ export function openRec() {
     if (up) return;
     clearTimeout(timer);
     clearTimeout(soon);
+    asked++;
     const got = still(ahead) ? ahead.got : draw(mood, prev, taste), old = prev;
     if (ahead && ahead.got !== got && ahead.got.rec !== got.rec) dropCover(ahead.got.rec);
     ahead = null;

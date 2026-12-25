@@ -2,7 +2,7 @@
 import { store } from './store.js';
 import { h, sheet, today, hash } from './ui.js';
 import { NOTES } from '../data/notes.js';
-import { dress, picture, forget, sprig, ring, shape, C } from './ink.js';
+import { calmNow, dress, picture, forget, sprig, ring, shape, C } from './ink.js';
 import { paintDusk, paintFirefly, paintString, letterPart, sealHalf } from './cardart.js';
 
 // The words are the id, so whoever edits the list never has to number anything.
@@ -86,8 +86,8 @@ async function prepare() {
     desk = h('div', { class: 'note-desk', 'aria-hidden': 'true' }, mine.stage);
     document.body.append(desk);
     mine.measure();
-    const step = () => { if (ready === mine && desk && mine.paint()) setTimeout(step, 60); };
-    setTimeout(step, 60);
+    const step = () => { if (ready === mine && desk && mine.paint()) calmNow().then(step); };
+    calmNow().then(step);
   } catch (e) { console.error(e); clear(); } // then it is made when she taps
 }
 setTimeout(prepare, 1900); // after the tree has settled

@@ -3,6 +3,7 @@
 // Every part is painted once on its own canvas, then moved only by cheap transforms.
 // `createScene` at the foot of this file puts the parts together; js/tree.js uses it.
 import { dice, makeNoise, N, NG, hex, mix, ramp, hillA, hillB, pigment, moonDots, MOON, HORIZON } from './pigment.js';
+import { calmNow, isGliding } from './ink.js';
 export { dice };
 const TAU = Math.PI * 2, { sin, cos, abs, min, max, atan2, floor, exp, PI } = Math;
 const hypot = (a, b) => Math.sqrt(a * a + b * b);   // many times quicker than Math.hypot, and used everywhere
@@ -855,13 +856,13 @@ export function createScene(page, base0 = sketch(page)) {
   const turn = g => { const a = performance.now(), v = g.next(); marks.hand += performance.now() - a; return v; };   // marks.hand: time spent painting, waiting left out
   async function work() {
     if (busy || dead) return; busy = true; let t = performance.now();
-    const rest = async () => { await new Promise(r => setTimeout(r)); t = performance.now(); };
+    const rest = async () => { if (!on) await calmNow(); else do await new Promise(r => setTimeout(r, isGliding() ? 60 : 0)); while (isGliding()); t = performance.now(); };
     for (;;) {
       const all = parts.filter(p => p.done !== p.key()), todo = all.filter(p => !p.jobs || p.jobs.every(j => j.done));
       if (all.length && !todo.length) { await Promise.race(all.map(p => Promise.all(p.jobs.map(j => j.wait)))); if (dead) return; t = performance.now(); continue; }
       const p = (!first && todo.find(p => p.quick)) || todo.find(p => !p.last && !p.leaf) || todo.find(p => p.leaf) || todo[0]; if (!p) break;
       const key = p.key(), g = p.paint(); let v;
-      try { while (!(v = turn(g)).done) if (performance.now() - t > (first && on ? 28 : 9)) { await rest(); if (dead) return; } } catch (e) { console.error(e); v = { value: null }; } // one part failing must not cost her the picture
+      try { while (!(v = turn(g)).done) if (performance.now() - t > (first && on ? 12 : 7)) { await rest(); if (dead) return; } } catch (e) { console.error(e); v = { value: null }; } // one part failing must not cost her the picture
       hang(p, v.value && v.value.canvas); p.done = key; marks[p.name] = Math.round(performance.now() - t0);
     }
     busy = false;
@@ -941,7 +942,8 @@ export function createScene(page, base0 = sketch(page)) {
       return false;
     },
     enter(host) { on = true; if (root.parentNode !== host) host.prepend(root); animate(); later(() => { if (on && !intact() && api.onlost) api.onlost(); }, 60); },
-    leave() { on = false; root.remove(); animate(); },
+    /** Holds still while she is on another page. */
+    rest() { on = false; animate(); },
     destroy() { dead = true; on = false; clearTimeout(blinkT); clearTimeout(home); timers.forEach(clearTimeout); document.removeEventListener('visibilitychange', vis); anims.forEach(a => a.cancel()); root.querySelectorAll('canvas').forEach(c => { c.width = c.height = 0; }); root.remove(); },
   };
   /** An iPhone short of memory may quietly empty a canvas. */

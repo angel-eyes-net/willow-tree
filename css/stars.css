@@ -11,7 +11,8 @@
 .star-flip{display:block;position:relative;width:100%;height:100%;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .7s ease-in-out}
 .star-card.up .star-flip{-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
 /* The faces change places edge on, halfway round. Safari is not to be trusted with backface-visibility here. */
-.star-face{position:absolute;inset:0;transition:visibility 0s .35s}
+.star-face{position:absolute;inset:0}
+.star-card.turning .star-face{transition:visibility 0s .35s} /* only while it turns: a page coming in must not wait for it */
 .star-face.front,.star-card.up .back{visibility:hidden}
 .star-card.up .front{visibility:visible}
 .star-face canvas{display:block;width:100%;height:100%}

@@ -256,16 +256,19 @@ export function learn(title, author = '') {
 export async function moodsOf(books, within = 4000) {
   const out = books.map(b => ({ title: b.title, moods: [], from: null }));
   let late = false, timer;
+  const unseen = typeof document !== 'undefined' && !!document.querySelector('.aside .note-deck'); // laid out ahead of time, see rehearse in ui.js: then nothing is sent
   const work = (async () => {
     const missing = [];
+    let began = Date.now();
     for (const [i, b] of books.entries()) {
+      if (Date.now() - began > 8) { await new Promise(ok => setTimeout(ok)); began = Date.now(); } // a full shelf takes a while: let the page breathe
       const hit = await find(b.title, b.author);
       if (late) return;
       if (hit) out[i] = { title: b.title, moods: hit.moods, from: 'list' };
       else missing.push(i);
     }
     for (const i of missing) {
-      if (late) return;
+      if (late || unseen) return;
       const hit = await learn(books[i].title, books[i].author);
       if (hit && !late) out[i] = { title: books[i].title, moods: hit.moods, from: 'online' };
     }

@@ -3,7 +3,7 @@ import { h, sheet, toast, today, hash } from './ui.js';
 import { openRec, deckBack } from './recs.js';
 import { offers } from './books.js';
 import { moodsOf } from './known.js';
-import { dress, picture, forget, canvas, dice, ink, line, pen, hatch, tube, wash, shape, blooms, blob, poly, ring, rgb, sheetOfPaper, frame, grain, DRAW, C, INK } from './ink.js';
+import { dress, picture, canvas, dice, ink, line, pen, hatch, tube, wash, shape, blooms, blob, poly, ring, rgb, sheetOfPaper, frame, grain, DRAW, C, INK, patient, drain, pictureSlowly, spotSlowly } from './ink.js';
 import { MOODS, SUNS, MOONS, RISINGS, PISCES, HOUSES, APOLOGIES } from '../data/chart.js';
 import { CARDS } from '../data/cards.js';
 
@@ -256,9 +256,17 @@ const OWN = {
 /** One of the drawings above (or a shared one) as an element readers pass over. */
 function pic(name, size, seed = 1, cls = '') {
   const e = h('span', { class: 'spot ' + cls, 'aria-hidden': 'true' });
-  e.style.cssText = `width:${size}px;height:${size}px;background-image:url(${picture('stars:' + name, size, size, (c, w, _, r) => { c.scale(w / 100, w / 100); (OWN[name] || DRAW[name])(c, r); grain(c, .7); }, seed)})`;
+  e.style.cssText = `width:${size}px;height:${size}px;background-image:url(${drain(picSlowly(name, size, seed))})`;
   return e;
 }
+const picSlowly = (name, size, seed = 1) => pictureSlowly('stars:' + name, size, size, (c, w, _, r) => { c.scale(w / 100, w / 100); (OWN[name] || DRAW[name])(c, r); grain(c, .7); }, seed);
+/** The small drawings of this page, painted ahead one by one. */
+export function* warm() {
+  yield* picSlowly('moon', 88); if (!readable(store.get().chart)) return;
+  for (const n of ['sun', 'moon', 'rising']) yield* picSlowly(n, 84); yield* picSlowly('fish', 62); for (let i = 1; i <= Math.min(MAX, store.get().chart.loved.length); i++) yield* picSlowly('seal', 46, i);
+}
+/** Its sheet, laid out once unseen. */
+export const rehearsals = [() => { const was = draft; openForm(); if (!was) draft = null; }, () => openRec()];
 
 /* ---------- papers of this screen ---------- */
 
@@ -307,14 +315,17 @@ function hoop(c, r, R, w, col = INK, wander = 1.2) {
 }
 const rough = (t, s) => sin(t * 3 + s) * .5 + sin(t * 7 + s * 2) * .3 + sin(t * 17 + s * 3) * .16;
 
-let sheetsInUse = []; // canvases to let go of when she leaves
-const letGo = () => { sheetsInUse.forEach(e => { e.width = e.height = 0; }); sheetsInUse = []; };
+let atWork = null, here = () => true; // the wheel being painted, and whether she is on this page
+let sheetsInUse = []; // canvases to let go of when the chart changes
+const letGo = () => { if (atWork) atWork.stop(); atWork = null; sheetsInUse.forEach(e => { e.width = e.height = 0; }); sheetsInUse = []; };
 function wheel(chart) {
   letGo();
   const L = chart ? layout(chart) : { asc: 318, books: [] };
   const [e, c] = canvas(360, 360), r = dice(chart ? hash(`${basis(chart.loved)}/${chart.seed}`) : 5);
   sheetsInUse.push(e);
-  paintWheel(c, r, L, !!chart, chart ? Number(chart.seed) || 0 : 0);
+  const box = h('div', { class: 'star-wheel' + (chart ? '' : ' blank') }), g = paintWheel(c, r, L, !!chart, chart ? Number(chart.seed) || 0 : 0);
+  box.style.animation = here() ? '' : 'none'; if (here()) box.style.animationPlayState = 'paused'; // it fades in once it is drawn
+  atWork = patient((function* () { yield* g; box.style.animationPlayState = ''; })(), here);
   const pts = L.books.map(k => polar(L.asc, k.deg, k.r));
   const stars = pts.map(([x, y], i) => {
     // The number stands by its star wherever the Sun, the Moon and the edge of the sky leave it room.
@@ -327,16 +338,17 @@ function wheel(chart) {
     }, i + 1)})`;
     return s;
   });
-  return h('div', { class: 'star-wheel' + (chart ? '' : ' blank'), role: 'img', 'aria-label': chart ? 'Your chart: a wheel of twelve houses with the Sun in Pisces, the Moon, and a star for each book you chose' : 'An empty chart wheel, waiting for your books' }, e, stars);
+  for (const [k, v] of Object.entries({ role: 'img', 'aria-label': chart ? 'Your chart: a wheel of twelve houses with the Sun in Pisces, the Moon, and a star for each book you chose' : 'An empty chart wheel, waiting for your books' })) box.setAttribute(k, v);
+  box.append(e, ...stars); return box;
 }
 const polar = (asc, deg, r) => { const t = (180 + deg - asc) * PI / 180; return [MID + r * cos(t), MID - r * sin(t)]; };
-function paintWheel(c, r, L, cast, turn) {
+function* paintWheel(c, r, L, cast, turn) {
   const at = (deg, d) => polar(L.asc, deg, d), arcTo = (a, b, d, n = 8) => Array.from({ length: n + 1 }, (_, i) => at(a + (b - a) * i / n, d));
   const small = (x, y, size, fn, turn = 0) => { c.save(); c.translate(x, y); c.rotate(turn); c.scale(size / 100, size / 100); c.translate(-50, -50); fn(c, r); c.restore(); };
   const SKY = 125, OUT = 172;
   // The corners: a different company each time the stars are asked again.
   const [a, b, d, e] = [['moth', 'key', 'fox', 'guineapig'], ['bat', 'moth', 'candle', 'raven'], ['key', 'bat', 'guineapig', 'fox'], ['moth', 'bat', 'raven', 'lily']][turn % 4];
-  small(27, 27, 45, DRAW[a], -.3); small(334, 27, 42, DRAW[b], .12); small(28, 333, 46, DRAW[d]); small(331, 335, 44, DRAW[e]);
+  small(27, 27, 45, DRAW[a], -.3); small(334, 27, 42, DRAW[b], .12); small(28, 333, 46, DRAW[d]); yield; small(331, 335, 44, DRAW[e]); yield;
   for (const [x, y, k] of [[56, 13, 1], [303, 13, -1], [60, 350, 1], [300, 350, -1]]) { penStar(c, r, x, y, 4.5, SEPIA); penStar(c, r, x + k * 13, y + r.pm(4), 2.6, SEPIA); }
   // The band of signs, tinted by hand and not always up to the line.
   const tints = [[214, 150, 84], C.leaf, [226, 206, 156], C.teal];
@@ -344,25 +356,25 @@ function paintWheel(c, r, L, cast, turn) {
   for (let i = 0; i < 12; i++) {
     const hers = i === 11, S = [...arcTo(i * 30 + .8, i * 30 + 29.2, SKY + 1), ...arcTo(i * 30 + .8, i * 30 + 29.2, 163).reverse()];
     wash(c, S, hers ? [222, 128, 122] : tints[i % 4], hers ? .66 : .22, 3, 1.5, r);
-    c.save(); poly(c, S); c.clip(); for (let k = 0; k < 4; k++) { const [x, y] = at(i * 30 + r() * 30, r.in(SKY, 164)); wash(c, ring(x, y, r.in(9, 22), r.in(6, 13), 7, r() * 3, r, .4), hers ? C.blush : k % 2 ? C.cream : tints[i % 4], .16, 2, 2, r); } c.restore();
+    c.save(); poly(c, S); c.clip(); for (let k = 0; k < 4; k++) { const [x, y] = at(i * 30 + r() * 30, r.in(SKY, 164)); wash(c, ring(x, y, r.in(9, 22), r.in(6, 13), 7, r() * 3, r, .4), hers ? C.blush : k % 2 ? C.cream : tints[i % 4], .16, 2, 2, r); } c.restore(); yield;
   }
   // The sky inside.
   const sky = ring(MID, MID, SKY, SKY, 80, 0, r, .004); poly(c, sky); c.fillStyle = '#1b3f47'; c.fill();
   c.save(); poly(c, sky); c.clip();
-  blooms(c, r, 50, 50, 260, 260, [[40, 88, 88], [16, 42, 52], [56, 98, 90], [24, 58, 68], [74, 92, 96]], 46, .26);
+  blooms(c, r, 50, 50, 260, 260, [[40, 88, 88], [16, 42, 52], [56, 98, 90], [24, 58, 68], [74, 92, 96]], 46, .26); yield;
   if (cast) { const [x, y] = at(L.moon, 104); for (const k of [46, 32]) wash(c, ring(x, y, k, k * .9, 9, 0, r, .16), [150, 176, 158], .2, 2, 3, r); const [u, v] = at(L.sun, 98); for (const k of [34, 27]) wash(c, ring(u, v, k, k * .92, 9, 0, r, .16), [178, 122, 104], .16, 2, 3, r); }
   c.fillStyle = 'rgba(8,24,30,.62)'; c.beginPath(); for (let i = 0; i < 260; i++) { const a = i / 260 * 2 * PI + r.pm(.02), d = r.in(5, 17); pen(c, [[MID + cos(a) * 126, MID + sin(a) * 126], [MID + cos(a + .03) * (126 - d * .5), MID + sin(a + .03) * (126 - d * .5)], [MID + cos(a + .045) * (126 - d), MID + sin(a + .045) * (126 - d)]], .75, i); } c.fill();
-  // A river of dots, and the scattered stars.
+  yield; // a river of dots, and the scattered stars
   c.fillStyle = 'rgba(238,226,184,.55)'; const lean = r() * 3; for (let i = 0; i < 330; i++) { const u = r.in(-126, 126), v = r.pm(24) + sin(u * .03 + lean) * 26, z = r.in(.25, .75); c.beginPath(); c.ellipse(MID + u * cos(lean) - v * sin(lean), MID + u * sin(lean) + v * cos(lean), z, z * r.in(.7, 1.2), 0, 0, 7); c.fill(); }
   for (let i = 0; i < 38; i++) { const [x, y] = at(r() * 360, r.in(50, 120)); penStar(c, r, x, y, r.in(1.6, 4.4), `rgba(240,228,188,${r.in(.4, .85)})`); }
   c.restore();
-  // Houses, numbered in the old way.
+  yield; // houses, numbered in the old way
   const pale = 'rgba(234,223,182,.55)';
   const busy = cast ? [L.sun, L.moon, ...L.books.map(b => b.deg)] : [];
   for (let i = 0; i < 12; i++) {
     line(c, r, at(L.asc + i * 30, 46), at(L.asc + i * 30, SKY), i % 3 ? .75 : 1.35, i % 3 ? pale : 'rgba(234,223,182,.8)', .8);
   }
-  // In a house nobody is using, a constellation that is on no other map.
+  yield; // in a house nobody is using, a constellation that is on no other map.
   const gap = d => Math.min(...busy.map(b => { const k = Math.abs(((b - d) % 360 + 540) % 360 - 180); return k; }), 180), spare = [...Array(12).keys()].map(i => L.asc + i * 30 + 15).sort((a, b) => gap(b) - gap(a))[0];
   { const [x, y] = at(spare, 96); cavy(c, r, x, y); }
   hoop(c, r, 47, 1, pale); 
@@ -371,23 +383,23 @@ function paintWheel(c, r, L, cast, turn) {
     all.forEach((p, i) => all.slice(i + 1).forEach((q, j) => { if (j) line(c, r, p, q, .6, 'rgba(234,223,182,.42)', .7, .8); else { line(c, r, p, q, 2.6, 'rgba(12,32,38,.6)', .5, .5); line(c, r, p, q, 1.25, '#d9b469', .7, .4); } }));
   }
   for (let i = 0; i < 12; i++) { const [x, y] = at(L.asc + i * 30 + 15, 57.5); wash(c, ring(x, y, i === 7 ? 11 : 8.6, 6, 8, 0, r, .1), [22, 54, 62], .8, 2, .8, r); numeral(c, i + 1, x, y, '#f0e6c2'); }
-  // In the middle, her two fish.
+  yield; // in the middle, her two fish
   const M = ring(MID, MID, 43, 43, 30, 0, r, .008); c.fillStyle = 'rgba(8,24,30,.4)'; c.save(); c.translate(1, 2); blob(c, M); c.fill(); c.restore();
   blob(c, M); c.fillStyle = '#efe3c0'; c.fill(); inside(c, M, () => { blooms(c, r, 137, 137, 86, 86, [[150, 186, 172], [222, 204, 158], [176, 200, 180]], 16, .3); for (let i = 0; i < 9; i++) { const y = 146 + i * 8.6 + r.pm(2), x = MID + r.pm(24); ink(c, [[x - 11, y], [x - 4, y - 1.6], [x + 3, y + .8], [x + 11, y - .4]], .6, 'rgba(40,84,84,.7)'); } });
   small(MID, MID, 74, DRAW.fish, -.12); hoop(c, r, 43, 1.7, INK, .7); hoop(c, r, 39.8, .55, SEPIA, .7);
   for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI; ink(c, [[MID + cos(a) * 40, MID + sin(a) * 40], [MID + cos(a) * 42.6, MID + sin(a) * 42.6]], .7); }
-  // Rings and degrees.
+  yield; // rings and degrees
   hoop(c, r, SKY, 2, INK, .8); hoop(c, r, SKY + 2.8, .55, SEPIA, .8); hoop(c, r, 163, .9, INK, .8); hoop(c, r, 167.4, .5, INK, .6); hoop(c, r, OUT, 2.1, INK, .8);
   c.fillStyle = 'rgba(27,18,12,.88)'; for (let i = 0; i < 72; i += 2) { const j = r.pm(.35), P = [...arcTo(i * 5 + j, i * 5 + 5 + r.pm(.35), 167.6, 2), ...arcTo(i * 5 + j, i * 5 + 5, 171.4 + r.pm(.3), 2).reverse()]; poly(c, P); c.fill(); }
-  c.beginPath(); for (let i = 0; i < 360; i++) { const d = i % 10 === 0 ? 4.2 : i % 5 === 0 ? 3.2 : 2, a = i + r.pm(.13); pen(c, [at(a, 163.2), at(a, 163.2 + d)], i % 5 ? .5 : .95, i, 1, .7); } c.fill();
+  c.beginPath(); for (let i = 0; i < 360; i++) { const d = i % 10 === 0 ? 4.2 : i % 5 === 0 ? 3.2 : 2, a = i + r.pm(.13); pen(c, [at(a, 163.2), at(a, 163.2 + d)], i % 5 ? .5 : .95, i, 1, .7); } c.fill(); yield;
   for (let i = 0; i < 12; i++) {
     line(c, r, at(i * 30, SKY + 1), at(i * 30, 163), 1.5, INK, .5, .2);
     const hers = i === 11, mid = i * 30 + 15, [x, y] = at(mid - 5.6, 145), [u, v] = at(mid + 8.6, 145), g = hers ? .86 : .68;
     small(x, y, hers ? 37 : 31.5, FIGURES[i], hers ? -.35 : (x - MID) / 144 * .3);
-    c.save(); c.translate(u, v); c.rotate(r.pm(.08)); c.scale(g, g); c.translate(-12, -12); if (hers) strokes(c, SIGNS[i], 5, '#f6e6cc'); strokes(c, SIGNS[i], hers ? 3 : 2.3, hers ? '#7c1f2b' : INK); c.restore();
+    c.save(); c.translate(u, v); c.rotate(r.pm(.08)); c.scale(g, g); c.translate(-12, -12); if (hers) strokes(c, SIGNS[i], 5, '#f6e6cc'); strokes(c, SIGNS[i], hers ? 3 : 2.3, hers ? '#7c1f2b' : INK); c.restore(); yield;
   }
   if (cast) {
-    for (const [deg, fn] of [[L.sun, sunFace], [L.moon, moonFace]]) { const [x, y] = at(deg, fn === sunFace ? 98 : 104); if (fn === moonFace) { wash(c, ring(x + 1, y, 20, 20, 9, 0, r, .04), [18, 44, 52], 1, 2, .8, r); } small(x, y, fn === sunFace ? 45 : 37, fn); }
+    for (const [deg, fn] of [[L.sun, sunFace], [L.moon, moonFace]]) { const [x, y] = at(deg, fn === sunFace ? 98 : 104); if (fn === moonFace) { wash(c, ring(x + 1, y, 20, 20, 9, 0, r, .04), [18, 44, 52], 1, 2, .8, r); } small(x, y, fn === sunFace ? 45 : 37, fn); yield; }
     const [x, y] = at(L.asc, SKY), D = ring(x, y, 14.5, 14.5, 14, 0, r, .02); wash(c, D, C.cream, 1.4, 2, .4, r); inside(c, D, () => small(x, y + .6, 28, dawn)); ink(c, [...D, D[0]], 1.5, INK, .8, .8);
   }
   grain(c, .8);
@@ -558,14 +570,14 @@ function roman(n) {
   return s;
 }
 // The painted deck. If it can't be had, a plain card stands in.
-let paintCard = null;
-const painted = import('./cardart.js').then(m => { if (typeof m.paintCard === 'function') paintCard = m.paintCard; }).catch(() => {});
+let paintCard = null; // resting now and then
+const painted = import('./cardart.js').then(m => { if (typeof m.paintCardSlowly === 'function') paintCard = m.paintCardSlowly; }).catch(() => {});
 /** A face of the card, painted if possible. null is the back. */
-function cardSide(card) {
+function* cardSide(card) {
   if (paintCard) try {
     const e = h('canvas', { 'aria-hidden': 'true' }), q = Math.min(3, Math.max(2, devicePixelRatio || 1));
     e.width = 220 * q; e.height = 340 * q;
-    paintCard(e, card);
+    yield* paintCard(e, card);
     return e;
   } catch (e) { console.error(e); }
   return plainCard(card);
@@ -581,7 +593,9 @@ function cardSection(box) {
   const saved = () => { const c = store.get().card; return c && c.date === today() && CARDS.some(x => x.id === c.cardId) ? c : null; };
   let shown = null; // what is on the table, even if saving failed
   let turnedAt = -1e4; // a double tap turns it once
-  let gone = false;
+  // While she is on another page the painting waits for calm, or until she is on her way here.
+  let late = [];
+  const soon = g => { if (here()) drain(g); else late.push(patient(g, here)); };
   const back = h('span', { class: 'star-face back' }), face = h('span', { class: 'star-face front' }), name = h('span', { class: 'star-name' });
   const button = h('button', { class: 'star-card', onclick: () => {
     if (date !== today()) { start(); return; }
@@ -593,54 +607,60 @@ function cardSection(box) {
   const free = el => el.querySelectorAll('canvas').forEach(e => { e.width = e.height = 0; });
   let faceUp = ''; // which card is painted on the front
   // The card she may turn next is painted while she looks at the back, so it turns without a wait.
-  let ahead = null, soon = 0;
-  const drop = () => { clearTimeout(soon); if (ahead && ahead.art.matches('canvas')) ahead.art.width = ahead.art.height = 0; ahead = null; };
+  let ahead = null, wait = 0, early = null; // early: the painting of it, as { id, job }
+  const nextCard = () => !shown ? cardFor(date, 0) : !shown.redraws && up ? cardFor(date, 1) : null;
+  const drop = () => { clearTimeout(wait); if (ahead && ahead.art.matches('canvas')) ahead.art.width = ahead.art.height = 0; ahead = null; };
   function paintAhead() {
-    clearTimeout(soon);
-    const next = !shown ? cardFor(date, 0) : !shown.redraws && up ? cardFor(date, 1) : null;
-    if (gone || !next || !paintCard || (ahead && ahead.id === next.id)) return;
-    soon = setTimeout(() => { if (gone || next.id === faceUp) return; drop(); ahead = { id: next.id, art: cardSide(next) }; }, up ? 1500 : 500);
+    clearTimeout(wait);
+    const next = nextCard();
+    if (!next || !paintCard || (ahead && ahead.id === next.id) || (early && early.id === next.id)) return;
+    wait = setTimeout(() => { if (next.id === faceUp || early) return; early = { id: next.id }; early.job = patient((function* () { const art = yield* cardSide(next); early = null; drop(); ahead = { id: next.id, art }; })(), () => false); }, up ? 1500 : 500);
   }
-  const artOf = card => { if (!ahead || ahead.id !== card.id) { drop(); return cardSide(card); } const { art } = ahead; ahead = null; return art; };
-  painted.then(() => { if (gone) return; if (paintCard) backArt = backArt || cardSide(null); back.replaceChildren(backArt || cardSide(null)); if (faceUp) { faceUp = ''; paint(); } paintAhead(); });
+  const artOf = card => { if (early && early.id === card.id) early.job.finish(); if (!ahead || ahead.id !== card.id) { drop(); return drain(cardSide(card)); } const { art } = ahead; ahead = null; return art; };
+  painted.then(() => soon((function* () { if (paintCard) backArt = backArt || (yield* cardSide(null)); back.replaceChildren(backArt || plainCard(null)); if (faceUp && face.firstChild && !face.querySelector('canvas')) { faceUp = ''; paint(); } paintAhead(); })()));
   const reading = h('div', { class: 'star-reading', 'aria-live': 'polite' });
   const again = h('button', { class: 'btn soft', onclick: () => {
     if (date !== today()) { start(); return; }
     if (!shown || shown.redraws) return;
     shown = { date, cardId: cardFor(date, 1).id, redraws: 1 };
     keep();
-    up = false; button.className = 'star-card'; reading.replaceChildren(); after.replaceChildren();
+    up = false; pose(); reading.replaceChildren(); after.replaceChildren();
     button.focus({ preventScroll: true });
     box.scrollIntoView({ block: 'start' });
     timer = setTimeout(() => { up = true; paint(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700);
   } }, 'Draw one more');
   const after = h('div', { class: 'star-after' });
+  let still = 0; const pose = () => {
+    const turning = button.classList.contains('up') !== up; button.className = 'star-card' + (up ? ' up' : '') + (turning ? ' turning' : '');
+    if (turning) { clearTimeout(still); still = setTimeout(() => button.classList.remove('turning'), 800); }
+  };
   const keep = () => { if (!store.set('card', shown)) toast("This card didn't save."); };
   function paint() {
     clearTimeout(timer);
     const card = shown && CARDS.find(x => x.id === shown.cardId);
     if (up && card) {
       name.textContent = card.name;
-      if (faceUp !== card.id) { faceUp = card.id; free(face); const art = artOf(card); face.replaceChildren(art, art.matches('canvas') ? '' : name); }
+      if (faceUp !== card.id) { faceUp = card.id; soon((function* () { yield; if (faceUp !== card.id) return; const art = here() || !paintCard ? artOf(card) : yield* cardSide(card); if (faceUp !== card.id) return; free(face); face.replaceChildren(art, art.matches('canvas') ? '' : name); })()); }
       reading.replaceChildren(h('p', { class: 'star-says' }, curly(card.text)), dress(h('p', { class: 'star-prompt on-paper' }, h('small', {}, 'For your reading'), curly(card.prompt)), 'slip'));
       after.replaceChildren(shown.redraws ? h('p', { class: 'dim star-small' }, 'You get a new one tomorrow.') : again);
     } else {
       reading.replaceChildren(h('p', { class: 'dim' }, shown ? 'Tap to see it again.' : 'One card a day. Tap to turn it over.'));
       after.replaceChildren();
     }
-    button.className = 'star-card' + (up ? ' up' : '');
+    pose();
     button.setAttribute('aria-label', up && card ? `${card.name}. Turn it face down` : "Today's card, face down. Turn it over");
     paintAhead();
   }
   function start() { clearTimeout(timer); date = today(); shown = saved(); up = !!shown; paint(); }
   box.replaceChildren(h('h2', {}, "Today's card"), button, reading, after);
   start();
-  return { check: () => { if (date !== today()) start(); }, stop: () => { clearTimeout(timer); gone = true; drop(); back.replaceChildren(); free(face); } };
+  return { check: () => { if (date !== today()) start(); }, hurry: () => late.splice(0).forEach(j => j.finish()) };
 }
 
 /* ---------- the tab ---------- */
 
-export function mount(el) {
+export function mount(el, { shown, change }) {
+  here = shown;
   const cardBox = h('section', { class: 'star-day' }), chartBox = h('section', { class: 'star-chart' });
   el.append(h('header', { class: 'star-head' }, pic('moon', 88, 1, 'star-moonlet'), h('h1', {}, 'The stars'), h('p', { class: 'dim' }, 'Your horoscope, but with books.')),
     cardBox, chartBox,
@@ -649,9 +669,13 @@ export function mount(el) {
   const card = cardSection(cardBox);
   let chart = store.get().chart;
   chartSection(chartBox, chart, false);
-  const off = store.subscribe(s => { if (s.chart !== chart) { chart = s.chart; forget('own:stars:plate'); forget('own:stars:page'); chartSection(chartBox, chart, redrawn); } });
-  const deck = setTimeout(deckBack, 2600); // for the book cards, should she ask for one
-  const wake = () => { if (!document.hidden) card.check(); }; // a Home Screen app can stay open past midnight
+  store.subscribe(() => change(() => { const s = store.get(); if (s.chart !== chart) { chart = s.chart; chartSection(chartBox, chart, redrawn); } }));
+  // The back of the book cards, should she ask for one: the same picture as deckBack in js/recs.js, only slowly.
+  setTimeout(() => painted.then(() => patient((function* () {
+    if (paintCard) yield* pictureSlowly('recs:deck', 232, 358, function* (c, w, hh) { const e = document.createElement('canvas'); e.width = c.canvas.width; e.height = c.canvas.height; yield* paintCard(e, null); yield; c.drawImage(e, 0, 0, w, hh); e.width = e.height = 0; });
+    yield; deckBack();
+  })(), () => false)), 2600);
+  const wake = () => { if (!document.hidden) change(card.check); }; // a Home Screen app can stay open past midnight
   document.addEventListener('visibilitychange', wake);
-  return () => { clearTimeout(deck); off(); card.stop(); document.removeEventListener('visibilitychange', wake); letGo(); }; // her papers are kept, so coming back is quick
+  return { hurry() { card.hurry(); if (atWork) atWork.finish(); }, come: card.check };
 }

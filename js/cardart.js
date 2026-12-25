@@ -5,7 +5,7 @@
 // Give the canvas its size in real pixels first, in the shape 220 by 340. A fresh canvas is sized for a 220 by 340 card.
 //   paintCover(c, w, h, r, book)   for picture() in ink.js
 import { CARDS } from '../data/cards.js';
-import { dice, lerp, clamp, INK, C, N, mix, rgb, ramp, LEAF, spline, pen, ink, line, blob, poly, wash, shape, ring, hatch, blooms, sprig, tube, grain, layPaper, sheetOfPaper, edge, frame, drawSpot, ratio } from './ink.js';
+import { dice, lerp, clamp, INK, C, N, mix, rgb, ramp, LEAF, spline, pen, ink, line, blob, poly, wash, shape, ring, hatch, blooms, sprig, tube, grain, layPaper, sheetOfPaper, edge, frame, drawSpot, ratio, drain } from './ink.js';
 
 const { PI, sin, cos, abs, min, max, hypot, atan2, floor, round, exp } = Math, TAU = PI * 2;
 const DARK = [16, 24, 30], PALE = [250, 240, 208];
@@ -537,20 +537,20 @@ function band(c, r, col, trim) {
   frame(c, r, 7, 7, CARD_W - 14, CARD_H - 14, { gap: 10.4, w1: 1.3, w2: .7 });
   for (const [x, y] of [[m, m], [X, m], [m, Y], [X, Y]]) { shape(c, r, ring(x, y, 5, 5, 8, r(), r, .06), C.brass, 1); for (let k = 0; k < 5; k++) { const a = k * TAU / 5 + .3; ink(c, [[x, y], [x + cos(a) * 3.6, y + sin(a) * 3.6]], 1, INK, .3, .8); } }
 }
-function face(c, card, r) {
+function* face(c, card, r) {
   const at = max(0, CARDS.findIndex(x => x.id === card.id)), [col, scene] = SCENES[card.motif] || SCENES.willow, k = kit(c, r), P = leaf(r, 1.5, 1.5, CARD_W - 3, CARD_H - 3, 11);
-  c.save(); poly(c, P); c.clip(); layPaper(c, 0, 0, CARD_W, CARD_H, [250, 240, 212, .3], at % 9); blooms(c, r, 0, 0, CARD_W, CARD_H, [[206, 178, 126], [250, 242, 216]], 16, .14); band(c, r, col, TRIM[at % TRIM.length]);
+  c.save(); poly(c, P); c.clip(); layPaper(c, 0, 0, CARD_W, CARD_H, [250, 240, 212, .3], at % 9); blooms(c, r, 0, 0, CARD_W, CARD_H, [[206, 178, 126], [250, 242, 216]], 16, .14); band(c, r, col, TRIM[at % TRIM.length]); yield;
   const x = 18, y = 19, A = archway(x, y, W, H + 9, [30, 22, 38][at % 3]);
-  for (const s of [-1, 1]) { const u = v => 110 + s * v; g_corner(c, r, u, y, col, at); }
-  c.save(); blob(c, A); c.clip(); c.translate(x, y); c.scale(1, 1.038); scene(k); c.restore();
-  c.fillStyle = rgb([244, 232, 200]); c.beginPath(); const S = spline([...A, A[0]], 3); for (let i = 0; i < 3; i++) pen(c, S.map(p => [p[0] + r.pm(.35), p[1] + r.pm(.35)]), [2.6, 1.8, 2.2][i], i * 40, 1, 1); c.fill(); ink(c, S, 1.5, INK, .9, .9);
+  for (const s of [-1, 1]) { const u = v => 110 + s * v; g_corner(c, r, u, y, col, at); } yield;
+  c.save(); blob(c, A); c.clip(); c.translate(x, y); c.scale(1, 1.038); scene(k); c.restore(); yield;
+  c.fillStyle = rgb([244, 232, 200]); c.beginPath(); const S = spline([...A, A[0]], 3); for (let i = 0; i < 3; i++) pen(c, S.map(p => [p[0] + r.pm(.35), p[1] + r.pm(.35)]), [2.6, 1.8, 2.2][i], i * 40, 1, 1); c.fill(); ink(c, S, 1.5, INK, .9, .9); yield;
   // number, on a scrap over the arch
   const T = [[88, 8], [96, 4.5], [110, 3.6], [124, 4.5], [132, 8], [135, 15], [131, 23], [120, 26], [110, 27.4], [100, 26], [89, 23], [85, 15]]; k.solid(T, [240, 226, 188], { bl: 3, w: 1.2 });
   // the name, on a ribbon
   const rib = [218, 196, 146]; for (const s of [-1, 1]) { const X = v => 110 + s * v; k.solid(k.cut([[X(78), 299], [X(101), 296], [X(95), 308], [X(102), 321], [X(76), 324]], .6), mix(rib, col, .3), { bl: 3, dx: 3 * s, w: 1.2 }); k.solid([[X(80), 316], [X(91), 313], [X(90), 319], [X(79), 324]], mix(rib, DARK, .6), { bl: 0, w: .9 }); }
-  const top = [], foot = []; for (let i = 0; i <= 8; i++) { const u = i / 4 - 1; top.push([110 + u * 91, 283 + 4 * u * u + r.pm(.5)]); foot.push([110 + u * 91, 313 + 4 * u * u + r.pm(.5)]); } k.solid([...top, [202, 297], ...foot.reverse(), [18, 297]], [244, 232, 198], { bl: 8, w: 1.5, sh: .16, hat: .5 });
+  const top = [], foot = []; for (let i = 0; i <= 8; i++) { const u = i / 4 - 1; top.push([110 + u * 91, 283 + 4 * u * u + r.pm(.5)]); foot.push([110 + u * 91, 313 + 4 * u * u + r.pm(.5)]); } k.solid([...top, [202, 297], ...foot.reverse(), [18, 297]], [244, 232, 198], { bl: 8, w: 1.5, sh: .16, hat: .5 }); yield;
   ink(c, top.map(p => [p[0] * .955 + 5, p[1] + 3.4]), .6, 'rgba(90,60,36,.8)', .7, .7); ink(c, foot.map(p => [p[0] * .955 + 5, p[1] - 3.2]), .6, 'rgba(90,60,36,.8)', .7, .7);
-  c.restore(); ink(c, [...P, P[0]], 1.2, INK, .8, .8); grain(c, 1);
+  c.restore(); ink(c, [...P, P[0]], 1.2, INK, .8, .8); yield; grain(c, 1);
   return () => { letter(c, card.name, 110, 303.4, 20, 160, { bend: 4 }); letter(c, roman(at + 1), 110, 20.4, 13.5, 37); };
 }
 function g_corner(c, r, u, y, col, at) {
@@ -560,29 +560,31 @@ function g_corner(c, r, u, y, col, at) {
   else { const P = [[u(90), y + 26], [u(86), y + 10], [u(70), y + 3]]; ink(c, P, 1.8, INK, .7, .2); for (const [a, b] of [[88.6, 17], [83, 8], [76, 5]]) ink(c, [[u(a), y + b], [u(a - 6), y + b + 6]], 1.2, INK, 1, .05); shape(c, r, ring(u(66), y + 4, 2, 2, 6, 0, r, .1), C.wine, .7); }
 }
 /** Half of the back: a willow, its moon, and one of two fish. The other half is the same thing upside down. */
-function half(c, r) {
+function* half(c, r) {
   c.save(); c.beginPath(); c.rect(18, 17, W, 153.4); c.clip(); c.translate(18, 17); const g = kit(c, r);
-  wet(c, 0, 0, W, 154, ramp([0, '#122c35'], [.45, '#1f4a50'], [.72, '#4c706a'], [.8, '#1f4f57'], [1, '#17434c']), { seed: 6, rough: 26 }); g.stars(16, 60); g.moon(92, 52, 34); willowTree(g, 92, 118, .84, 1.1);
+  wet(c, 0, 0, W, 154, ramp([0, '#122c35'], [.45, '#1f4a50'], [.72, '#4c706a'], [.8, '#1f4f57'], [1, '#17434c']), { seed: 6, rough: 26 }); yield; g.stars(16, 60); g.moon(92, 52, 34); willowTree(g, 92, 118, .84, 1.1); yield;
   g.solid([[46, 120], [70, 113], [92, 111], [114, 113], [138, 120], [116, 125], [92, 127], [68, 125]], [58, 86, 60], { bl: 5 }); g.grass(52, 132, 121, 9, 34); for (let i = 0; i < 24; i++) { const y = r.in(114, 152), x = r.in(0, W), l = r.in(6, 20); if (abs(x - 92) < 48 && y < 126) continue; g.ink([[x, y], [x + l / 2, y + r.pm(1)], [x + l, y]], r.in(.4, 1), i % 2 ? 'rgba(216,224,186,.6)' : 'rgba(8,24,30,.7)', .1, .1); }
   g.hang(6, -4, 74, { size: 8 }); g.hang(16, -4, 46, { size: 8 }); g.hang(178, -4, 74, { size: 8 }); g.hang(168, -4, 46, { size: 8 }); g.spot('lily', 6, 116, 26); g.spot('lily', 154, 118, 24, { flip: true }); c.restore();
 }
-function reverse(c, r) {
+function* reverse(c, r) {
   const P = leaf(r, 1.5, 1.5, CARD_W - 3, CARD_H - 3, 11), k = kit(c, r); c.save(); poly(c, P); c.clip(); layPaper(c, 0, 0, CARD_W, CARD_H, [30, 66, 70, .9], 2); blooms(c, r, 0, 0, CARD_W, CARD_H, [[60, 104, 98], [16, 44, 52], [92, 122, 96]], 40, .26);
-  for (const s of [0, 1]) { c.save(); if (s) { c.translate(CARD_W, CARD_H); c.rotate(PI); } half(c, dice(41 + s)); c.restore(); }
+  for (const s of [0, 1]) { c.save(); if (s) { c.translate(CARD_W, CARD_H); c.rotate(PI); } yield; yield* half(c, dice(41 + s)); c.restore(); } yield;
   for (const s of [0, 1]) { c.save(); if (s) { c.translate(CARD_W, CARD_H); c.rotate(PI); } fishAt(k, 110, 148, 1.5, .16, s ? C.blush : C.cream, s ? C.brass : C.rose); k.ink([[72, 146], [52, 154], [46, 170], [54, 186]], 2.4, '#2a1c12', .6, .7); k.ink([[72, 146], [52, 154], [46, 170], [54, 186]], 1.3, '#e0b866', .6, .7); c.restore(); }
-  const cr = '#e6d6a8', m = 12.4; for (const [g, w] of [[7, 1.3], [16.6, 1]]) frame(c, r, g, g, CARD_W - g * 2, CARD_H - g * 2, { col: cr, gap: 2.4, w1: w, w2: .5 });
+  yield; const cr = '#e6d6a8', m = 12.4; for (const [g, w] of [[7, 1.3], [16.6, 1]]) frame(c, r, g, g, CARD_W - g * 2, CARD_H - g * 2, { col: cr, gap: 2.4, w1: w, w2: .5 });
   for (const s of [0, 1]) { c.save(); if (s) { c.translate(CARD_W, CARD_H); c.rotate(PI); } for (const [a, b] of [[[24, m], [104, m]], [[196, m], [116, m]], [[m, 24], [m, 164]], [[CARD_W - m, 24], [CARD_W - m, 164]]]) { const v = a[0] === b[0], S = [0, 1, 2, 3, 4, 5, 6].map(i => [lerp(a[0], b[0], i / 6) + (v ? (i % 2 ? 1.6 : -1.6) : 0), lerp(a[1], b[1], i / 6) + (v ? 0 : (i % 2 ? 1.6 : -1.6))]); sprig(c, r, S, round(hypot(b[0] - a[0], b[1] - a[1]) / 5), 7, { col: () => LEAF(r.in(.66, .9)), line: '#0e2228' }); } for (const x of [m, CARD_W - m]) k.solid(ring(x, m, 4.6, 4.6, 8, 0, r, .06), C.rose, { bl: 0, w: 1 }); c.restore(); }
-  c.restore(); ink(c, [...P, P[0]], 1.4, '#0c1c20', .8, .8); grain(c, 1); return null;
+  c.restore(); ink(c, [...P, P[0]], 1.4, '#0c1c20', .8, .8); yield; grain(c, 1); return null;
 }
 const at = new WeakMap(); // which card a canvas is showing, so late letters do not land on the wrong one
 const FACE = '20px Fell';
 /** Paints the card on the canvas, or the back of the deck when card is null. */
-export function paintCard(canvas, card) {
+export const paintCard = (canvas, card) => { drain(paintCardSlowly(canvas, card)); };
+/** The same, resting between strokes, for a card painted ahead of time. */
+export function* paintCardSlowly(canvas, card) {
   if (canvas.width === 300 && canvas.height === 150) { const q = max(2, ratio(CARD_W, CARD_H)); canvas.width = round(CARD_W * q); canvas.height = round(CARD_H * q); }
   const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, s = min(w / CARD_W, h / CARD_H), place = () => c.setTransform(s, 0, 0, s, (w - CARD_W * s) / 2, (h - CARD_H * s) / 2);
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); place(); at.set(canvas, card);
   let n = 7; for (const ch of card ? card.id : 'back') n = Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0;
-  const words = card ? face(c, card, dice(n)) : reverse(c, dice(n)); if (!words) return;
+  const words = yield* card ? face(c, card, dice(n)) : reverse(c, dice(n)); if (!words) return;
   const F = document.fonts; if (!F || F.check(FACE)) return words();
   const late = () => { if (at.get(canvas) === card && canvas.width === w) { place(); words(); } }; F.load(FACE).then(late, late);
 }
@@ -649,14 +651,16 @@ const EMBLEM = {
 const INKS = [34, 28, 34];
 // Which emblem goes on which book, where the title or the story asks for one. The rest go by title words, then by mood.
 const FOR = Object.fromEntries(Object.entries({
-  castle: 'Dracula|Frankenstein|Northanger Abbey|I Capture the Castle|Howl\'s Moving Castle', goblet: 'A Dowry of Blood|Circe|A Touch of Darkness', cameo: 'Carmilla|My Cousin Rachel|Mexican Gothic', mirror: 'Interview with the Vampire|The Picture of Dorian Gray|Quicksilver',
-  window: 'My Roommate Is a Vampire|One Dark Window|The Hacienda', hangbats: 'Crave', bat: 'Vampire Academy', cactus: 'Vampires of El Norte', crown: 'Empire of the Vampire|The Cruel Prince|The Priory of the Orange Tree', wolf: 'Bride|For the Wolf|The Wolf and the Woodsman',
-  snake: 'The Serpent and the Wings of Night|Kingdom of the Wicked|The Witch\'s Heart', wing: 'Fourth Wing|Daughter of Smoke & Bone', gate: 'Rebecca|The Coldest Girl in Coldtown|Katabasis|The Little Stranger', grave: 'Halfway to the Grave', mask: 'The Beautiful|The Phantom of the Opera|The Shadows Between Us|Yellowface',
-  hourglass: 'The Invisible Life of Addie LaRue|This Is How You Lose the Time War', poison: 'Belladonna|My Sister, the Serial Killer|The Death of Jane Lawrence', eye: 'Ninth House|The Atlas Six|The Silent Companions', sun: 'Sunshine|The Wrath and the Dawn',
-  letter: 'The Historian|Divine Rivals|Possession|The Thirteenth Tale|84, Charing Cross Road', lily: 'A Study in Drowning|Our Wives Under the Sea', cup: 'We Have Always Lived in the Castle|Half a Soul|Assistant to the Villain|Before the Coffee Gets Cold|Convenience Store Woman', spider: 'Hungerstone|Deathless',
-  heart: 'Dark Lover|Heartless Hunter', moth: 'The Knight and the Moth|Strange the Dreamer|Phantasma', mushrooms: 'What Moves the Dead|Emily Wilde\'s Encyclopaedia of Faeries', tree: 'Wuthering Heights', crow: 'Six of Crows|The Raven Boys|Starling House', hare: 'Bunny', heels: 'Bridget Jones\'s Diary|Queenie', cherries: 'Woman, Eating|Milk Fed',
-  cake: 'Piglet|Heartburn|A Certain Hunger', vase: 'The Song of Achilles|The Silence of the Girls|The Penelopiad', maze: 'Ariadne|Vita Nostra', tower: 'Babel', books: 'A Discovery of Witches|An Education in Malice|Sorcery of Thorns|The Secret History|The Shadow of the Wind', key: 'The Bloody Chamber|Fingersmith|The Starless Sea', mouth: 'The Southern Book Club\'s Guide to Slaying Vampires',
-  coffin: 'Bury Our Bones in the Midnight Soil', blades: 'From Blood and Ash', house: 'House of Hunger|The Haunting of Hill House|Thistlefoot', forest: 'Twilight|Uprooted|The Bear and the Nightingale|Spinning Silver', glass: 'Dead Until Dark|Conversations with Friends', candle: 'Jane Eyre|The Turn of the Screw|The Familiar', boat: 'House of Salt and Sorrows', fish: 'The Pisces', houses: 'Neon Gods|Certain Dark Things',
+  castle: 'Dracula|Frankenstein|Northanger Abbey|I Capture the Castle|Howl\'s Moving Castle', goblet: 'Who\'s Afraid of Virginia Woolf?|A Dowry of Blood|Circe|A Touch of Darkness', cameo: 'Galatea|Carmilla|My Cousin Rachel|Mexican Gothic', mirror: 'Wishful Drinking|I Feel Bad About My Neck|Trick Mirror|The Likeness|Interview with the Vampire|The Picture of Dorian Gray|Quicksilver',
+  window: 'Arcadia|Giovanni\'s Room|My Roommate Is a Vampire|One Dark Window|The Hacienda', hangbats: 'Crave', bat: 'Vampire Academy', cactus: 'Vampires of El Norte', crown: 'Women & Power|The World\'s Wife|Kaikeyi|Empire of the Vampire|The Cruel Prince|The Priory of the Orange Tree', wolf: 'Women Who Run With the Wolves|Bride|For the Wolf|The Wolf and the Woodsman',
+  snake: 'Cleopatra: A Life|Medea|The Serpent and the Wings of Night|Kingdom of the Wicked|The Witch\'s Heart', wing: 'Autobiography of Red|Fourth Wing|Daughter of Smoke & Bone', gate: 'Rebecca|The Coldest Girl in Coldtown|Katabasis|The Little Stranger', grave: 'Smoke Gets in Your Eyes|Thirst|Halfway to the Grave', mask: 'The Confidence Game|Monsters|Much Ado About Nothing|Till We Have Faces|The Seven Deaths of Evelyn Hardcastle|Tipping the Velvet|The Beautiful|The Phantom of the Opera|The Shadows Between Us|Yellowface',
+  hourglass: 'The Year of Magical Thinking|Picnic at Hanging Rock|The Invisible Life of Addie LaRue|This Is How You Lose the Time War', poison: 'The Royal Art of Poison|Belladonna|My Sister, the Serial Killer|The Death of Jane Lawrence', eye: 'Prima Facie|Ninth House|The Atlas Six|The Silent Companions', sun: 'Ariel|You Were Born for This|Sunshine|The Wrath and the Dawn',
+  letter: 'Gone Girl|Cyrano de Bergerac|Hedda Gabler|The Historian|Divine Rivals|Possession|The Thirteenth Tale|84, Charing Cross Road', lily: 'A Study in Drowning|Our Wives Under the Sea', cup: 'Crying in H Mart|Strong Female Character|The Importance of Being Earnest|Maybe You Should Talk to Someone|We Have Always Lived in the Castle|Half a Soul|Assistant to the Villain|Before the Coffee Gets Cold|Convenience Store Woman', spider: 'Hungerstone|Deathless',
+  heart: 'Iphigenia in Splott|Crush|Bonk|The Kiss Quotient|Normal People|Dark Lover|Heartless Hunter', moth: 'Bluets|A Streetcar Named Desire|The Knight and the Moth|Strange the Dreamer|Phantasma', mushrooms: 'What Moves the Dead|Emily Wilde\'s Encyclopaedia of Faeries', tree: 'Hamnet|A Monster Calls|Wuthering Heights', crow: 'Weyward|Magpie Murders|Six of Crows|The Raven Boys|Starling House', hare: 'Bunny', heels: 'Bridget Jones\'s Diary|Queenie', cherries: 'Goblin Market|Woman, Eating|Milk Fed',
+  cake: 'Every Brilliant Thing|Hyperbole and a Half|Piglet|Heartburn|A Certain Hunger', vase: 'Pandora\'s Jar|The Song of Achilles|The Silence of the Girls|The Penelopiad', maze: 'Ariadne|Vita Nostra', tower: 'Babel', books: 'Ex Libris|A Discovery of Witches|An Education in Malice|Sorcery of Thorns|The Secret History|The Shadow of the Wind', key: 'Mating in Captivity|The Bloody Chamber|Fingersmith|The Starless Sea', mouth: 'The Southern Book Club\'s Guide to Slaying Vampires',
+  coffin: 'Bury Our Bones in the Midnight Soil', blades: 'From Blood and Ash', house: 'Fun Home|House of Hunger|The Haunting of Hill House|Thistlefoot', forest: 'The Last Unicorn|Twilight|Uprooted|The Bear and the Nightingale|Spinning Silver', glass: 'Careless People|Dead Until Dark|Conversations with Friends', candle: 'Priestdaddy|I\'m Glad My Mom Died|The Five|Jane Eyre|The Turn of the Screw|The Familiar', boat: 'And Then There Were None|Never Let Me Go|House of Salt and Sorrows', fish: 'The Pisces', houses: 'Neon Gods|Certain Dark Things',
+  rose: 'The Bell Jar',
+  moon: 'In Defense of Witches|If Not, Winter|A Scheme of Heaven|Wintering',
 }).flatMap(([k, t]) => t.split('|').map(x => [x.toLowerCase(), k])));
 const BY_TAG = { fangs: ['bat', 'mouth', 'coffin'], gothic: ['house', 'skull', 'door', 'bat'], magic: ['key', 'moon', 'forest', 'books'], academia: ['books', 'key'], ache: ['rose', 'moon'], wit: ['fox', 'glass'], messy: ['glass', 'skull', 'candle'], tender: ['fish', 'candle'], myth: ['forest', 'boat', 'fox'], mystery: ['door', 'key'], dream: ['fish', 'moon', 'tent'], family: ['houses'], epic: ['boat', 'blades'], heat: ['rose', 'candle'], slowburn: ['candle', 'rose'], enemies: ['blades'] };
 const BY_TITLE = [[/circus|carnival/, 'tent'], [/\brose|thorn|flower|garden|bloom/, 'rose'], [/sea\b|ocean|drown|water|ship|island|piranesi/, 'boat'], [/house|hall|manor|castle|gothic|haunting/, 'house'], [/vampire|dracula|blood|carmilla|bat\b/, 'bat mouth coffin'], [/wood|forest|uproot|bear|wolf|wild/, 'forest'], [/bone|dead|death|grave|skull|corpse|gideon/, 'skull coffin'], [/moon|star/, 'moon'], [/book|library|secret history|scholar|babel/, 'books'], [/door|window|room|key/, 'door'], [/knife|sword|blade|serpent|war|crown|king|prince/, 'blades']];

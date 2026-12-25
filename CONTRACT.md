@@ -9,7 +9,8 @@ Plain HTML, CSS and ES modules. No build step, no dependencies. The only other s
 - `js/ui.js`: `h`, `sheet`, `ask`, `toast`, `today`, `hash`
 - `js/ink.js`: the pens, washes and papers everything is drawn with (see The look, below)
 - `css/base.css`: tokens and shared controls. Each part's own CSS is prefixed: `.tree-`, `.book-`, `.quote-`, `.star-`, `.note-`, `.set-`
-- Views export `mount(el, {go})`, returning a cleanup function (unsubscribe, cancel animation).
+- `js/app.js` keeps the four pages alive as panels side by side (`.panel` scrolls, `.page` holds the view) and moves them by transform only: a tap slides, a sideways finger drags. Never use `position:fixed`, `window` scrolling or `document.querySelector` across pages inside a view.
+- Views export `mount(el, {go, shown, change})`, called once, and return `{hurry, come, rest}` (all optional): paint the first screenful now, she has arrived, she has left. Wrap what a store change does to the page in `change(fn)`: it runs at once if she is there, otherwise when all is calm. Optional exports: `warm`, a generator of small drawings painted ahead, and `rehearsals`, functions that open a sheet, run once unseen so that its papers are ready.
 - `js/books.js` also exports `openBook(id)` and `addBook(prefill?)`, both opening sheets.
 - `js/notes.js` exports `openNote()`, which shows today's note, and `hasUnseenNote()`.
 - `js/settings.js` exports `openSettings()`: backup, restore, how to install.
@@ -52,6 +53,7 @@ forget('own:quotes:'); forget('books:'); // when leaving a view with many pictur
 ```
 - `dress(el, art, {seed, key, step})`: ART names are `paper` (torn foot), `card` (worn edges), `panel` (drawn border), `night` (dark, light text), `field`, `select`, `slip`, `label`, `label-leaf`, `label-soft`, `label-danger`, `rule`, `rule-sprig`, `under`, `cross`. Your own drawing needs a `key`, and is stored under `own:` + key. `step` rounds the size (4 by default): larger means more sharing.
 - `dress` paints what is on the screen at once; anything further down waits its turn as plain paper. Big backgrounds nobody is wearing are let go of when they add up to 24 MB. Do not call `toDataURL` on anything big: `picture` writes its own uncompressed PNG because Safari takes far too long to squeeze one. If the phone has no memory left for a drawing, `picture` returns an empty address and `dress` falls back to plain paper: nothing throws.
+- Nothing may hold the page up. Work that can wait: `await calmNow()` before it (no finger down, nothing scrolled, slid or opened for 300 ms), or a generator that yields every few milliseconds: `unhurried(g)`, `patient(g, urgent)`, `pictureSlowly(...)`; `drain(g)` runs one at once. `isGliding()` is true during a slide: then paint nothing at all.
 - One picture per art, size and seed is kept and shared, so in long lists use 1 to 4 seeds and few sizes.
 - `spot(name, size, {seed, flip, cls})` and `drawSpot(c, name, x, y, size, {seed, a, flip})`: sprig, quill, book, moon, key, moth, raven, fish, candle, lily, bat, fox, guineapig.
 - `picture(key, w, h, draw, seed)` gives a blob address at the right pixel ratio. `canvas(w, h)` gives `[element, context]` in CSS pixels, for things you keep: set `width = 0` when done.

@@ -1,6 +1,7 @@
 /* Home: the willow. The picture is drawn by js/scene.js; this places the words over it. */
-main.view-tree{min-height:0;padding:0}
-.tree-scene{position:fixed;left:0;right:0;top:0;bottom:var(--tabs);background:#1d3f46;color:#f8ecc9;-webkit-user-select:none;user-select:none}
+.panel-tree{overflow:hidden}
+.view-tree{min-height:0;height:100%;max-width:none;padding:0}
+.tree-scene{position:absolute;left:0;right:0;top:0;bottom:var(--tabs);background:#1d3f46;color:#f8ecc9;-webkit-user-select:none;user-select:none}
 .tree-art{position:absolute;left:0;right:0;top:0;bottom:-28px;overflow:hidden;cursor:pointer}
 
 /* A new leaf waits in its bud; js/scene.js opens it. */
@@ -56,4 +57,5 @@ main.view-tree{min-height:0;padding:0}
 /* On its side there is little shore, so the button steps out of the way. */
 @media(max-height:480px){.tree-add{left:auto;right:28px;margin:0}}
 
+.panel-tree[aria-hidden] .tree-fly *{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.tree-fly i,.tree-lit{animation:none!important}}

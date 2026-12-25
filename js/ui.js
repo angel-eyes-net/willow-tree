@@ -1,5 +1,5 @@
 // Small shared helpers. User text always goes in as text, never as HTML.
-import { dress, dressControl } from './ink.js';
+import { dress, dressControl, stir, unpainted, calmNow } from './ink.js';
 const SVG = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'line', 'rect', 'defs', 'linearGradient', 'radialGradient', 'stop', 'use', 'text', 'title', 'clipPath', 'mask', 'filter']);
 /** h('button', {class:'btn', onclick:fn}, 'Save') creates an element (HTML or SVG). */
 export function h(tag, props = {}, ...kids) {
@@ -24,8 +24,24 @@ for (const type of ['touchend', 'mousedown', 'click']) document.addEventListener
   if (spent && e.timeStamp < spent.until && Math.hypot(p.clientX - spent.x, p.clientY - spent.y) < 30) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); return; }
   if (type === 'click') tap = { x: p.clientX, y: p.clientY, at: performance.now() };
 }, { capture: true, passive: false });
+let rehearsal = null, practice = null; // the sheet being made up now, and the one lying unseen
+const enough = () => { const p = practice; practice = null; if (p) { p.host.remove(); if (p.onClose) p.onClose(); } };
+/** Opens a sheet unseen and waits until its papers are painted, so that the real one opens at once. open() must call sheet() itself. */
+export async function rehearse(open) {
+  await calmNow(); if (practice || document.querySelector('.shade')) return;
+  const mine = rehearsal = {}; try { open(); } catch (e) { console.error(e); } rehearsal = null;
+  if (!mine.host) return; practice = mine;
+  for (let i = 0; i < 80; i++) { await new Promise(ok => setTimeout(ok, 150)); if (practice !== mine || i && !unpainted(mine.host)) break; }
+  if (practice === mine) enough();
+}
 /** Bottom sheet. Returns { close }. body is a node or array of nodes. */
 export function sheet({ title, body, onClose }) {
+  if (rehearsal) {
+    const head = h('header', {}, h('h2', {}, title), h('button', { class: 'x' }, '×')); dress(head, 'under');
+    const host = h('div', { class: 'aside', 'aria-hidden': 'true' }, h('div', { class: 'sheet-page' }, h('section', { class: 'sheet' }, head, body)));
+    Object.assign(rehearsal, { host, onClose }); document.body.append(host); return { close() {} };
+  }
+  enough(); // the real thing
   const back = document.activeElement;
   let open = true;
   const close = () => {
@@ -55,6 +71,7 @@ export function sheet({ title, body, onClose }) {
   document.body.style.overflow = 'hidden';
   document.getElementById('toast').replaceChildren();
   document.getElementById('layer').append(shade);
+  stir(300);
   settle();
   panel.focus({ preventScroll: true });
   return { close };
